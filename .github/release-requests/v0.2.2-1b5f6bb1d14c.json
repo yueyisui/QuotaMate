@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "version": "0.2.2",
+  "publish": true,
+  "source_sha": "1b5f6bb1d14c1f5732c99f3943036ee3a1e46f47",
+  "source_tree": "94994593523ac9f67f8d158d2831e6068943d89d",
+  "authorization": {
+    "publish_release": true,
+    "requested_by": "repository owner via this Codex task",
+    "statement": "On 2026-12-04 the repository owner explicitly requested publishing the latest QuotaMate with Ubuntu Gemini support alongside Windows and macOS, after accepting the local installation."
+  },
+  "desktop_validation": {
+    "passed": true,
+    "environment": "Ubuntu 22.04.5 LTS; physical GNOME Shell/X11 desktop; WebKitGTK 2.50.4",
+    "deb": {
+      "file": "QuotaMate_0.2.2_amd64.deb",
+      "sha256": "68613854be7600d62930bacd86ccacc723707d77a4c4e4e59e19094cf33f25e1",
+      "passed": 32,
+      "total": 32,
+      "report": "docs/releases/v0.2.2-desktop-checks.json#packages.deb",
+      "report_sha256": "ea7bc7f6340b06faca276404478a6abb7f316b0e30618c30891b7ff107cde12b"
+    },
+    "appimage": {
+      "file": "QuotaMate_0.2.2_amd64.AppImage",
+      "sha256": "c2df2b5b7a0f9c48497649db87c52bf344e4a71098bbb59e3ae1a35e9059fca7",
+      "passed": 32,
+      "total": 32,
+      "report": "docs/releases/v0.2.2-desktop-checks.json#packages.appimage",
+      "report_sha256": "ea7bc7f6340b06faca276404478a6abb7f316b0e30618c30891b7ff107cde12b"
+    }
+  }
+}
