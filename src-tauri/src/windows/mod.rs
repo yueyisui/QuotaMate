@@ -38,7 +38,7 @@ pub fn show_main(app: &AppHandle, page: Option<&str>) -> Result<(), String> {
 #[cfg(target_os = "macos")]
 pub fn toggle_menu_bar_panel(app: &AppHandle, tray_rect: Rect) -> Result<(), String> {
     const PANEL_WIDTH: f64 = 390.0;
-    const PANEL_HEIGHT: f64 = 500.0;
+    const PANEL_HEIGHT: f64 = 620.0;
 
     let panel = if let Some(window) = app.get_webview_window("menu-panel") {
         if window.is_visible().map_err(|error| error.to_string())? {
@@ -147,7 +147,11 @@ pub fn set_compact_expanded(
         return Ok(());
     };
     let (width, height) = if expanded {
-        (410.0, 540.0)
+        if config.antigravity_enabled {
+            (420.0, 620.0)
+        } else {
+            (410.0, 540.0)
+        }
     } else {
         compact_collapsed_size(app, config)
     };
@@ -156,10 +160,14 @@ pub fn set_compact_expanded(
     let old_position = window.outer_position().map_err(|error| error.to_string())?;
     let new_width = (width * scale).round() as i32;
     let new_height = (height * scale).round() as i32;
-    let anchored_position = PhysicalPosition::new(
-        old_position.x + old_size.width as i32 - new_width,
-        old_position.y + old_size.height as i32 - new_height,
-    );
+    let anchored_position = safe_position_with_size(
+        &window,
+        PhysicalPosition::new(
+            old_position.x + old_size.width as i32 - new_width,
+            old_position.y + old_size.height as i32 - new_height,
+        ),
+        tauri::PhysicalSize::new(new_width as u32, new_height as u32),
+    )?;
     window
         .set_position(Position::Physical(anchored_position))
         .map_err(|error| error.to_string())?;
@@ -255,7 +263,11 @@ pub fn set_pet_expanded(app: &AppHandle, config: &AppConfig, expanded: bool) -> 
         return Ok(());
     };
     let (width, height) = if expanded {
-        (310.0, 390.0)
+        if config.antigravity_enabled {
+            (340.0, 540.0)
+        } else {
+            (310.0, 390.0)
+        }
     } else {
         pet_collapsed_size(config)
     };
@@ -335,6 +347,9 @@ pub fn attach_main_close_behavior(window: &WebviewWindow) {
 }
 
 fn compact_collapsed_size(app: &AppHandle, config: &AppConfig) -> (f64, f64) {
+    if config.antigravity_enabled && config.compact_show_antigravity {
+        return (266.0, 82.0);
+    }
     let state = app.state::<Arc<AppState>>();
     let visible_values = state
         .usage
@@ -349,7 +364,7 @@ fn compact_collapsed_size(app: &AppHandle, config: &AppConfig) -> (f64, f64) {
 }
 
 fn pet_collapsed_size(config: &AppConfig) -> (f64, f64) {
-    let (width, height) = (220.0 * config.pet_scale, 270.0 * config.pet_scale);
+    let (width, height) = (220.0 * config.pet_scale, 286.0 * config.pet_scale);
     // GTK/WebKit keeps this undecorated view at least 200x200. Use the
     // effective size for anchoring and persistence too, otherwise the 70%
     // setting adds a 46px offset on every hide/reopen or scale change.
@@ -371,10 +386,14 @@ fn resize_from_bottom_right(window: &WebviewWindow, width: f64, height: f64) -> 
     let old_position = window.outer_position().map_err(|error| error.to_string())?;
     let new_width = (width * scale).round() as i32;
     let new_height = (height * scale).round() as i32;
-    let anchored_position = PhysicalPosition::new(
-        old_position.x + old_size.width as i32 - new_width,
-        old_position.y + old_size.height as i32 - new_height,
-    );
+    let anchored_position = safe_position_with_size(
+        window,
+        PhysicalPosition::new(
+            old_position.x + old_size.width as i32 - new_width,
+            old_position.y + old_size.height as i32 - new_height,
+        ),
+        tauri::PhysicalSize::new(new_width as u32, new_height as u32),
+    )?;
     window
         .set_position(Position::Physical(anchored_position))
         .map_err(|error| error.to_string())?;

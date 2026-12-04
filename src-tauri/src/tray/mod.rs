@@ -8,6 +8,7 @@ use tauri::{
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::{
+    antigravity::{AntigravityControl, AntigravityUsage},
     app_state::{AppState, CodexControl},
     codex::usage::{CodexUsage, UsageWindow},
     config::AppConfig,
@@ -136,6 +137,15 @@ pub fn create(app: &App, config: &AppConfig) -> tauri::Result<()> {
                     {
                         let _ = sender.send(CodexControl::Shutdown).await;
                     }
+                    if let Some(sender) = app
+                        .state::<Arc<AppState>>()
+                        .antigravity_control
+                        .read()
+                        .await
+                        .clone()
+                    {
+                        let _ = sender.try_send(AntigravityControl::Shutdown);
+                    }
                     tokio::time::sleep(Duration::from_millis(200)).await;
                     app.exit(0);
                 });
@@ -252,20 +262,7 @@ pub fn sync_menu(app: &AppHandle, config: &AppConfig) {
 
     // The macOS/Linux compact display lives in the panel. Refresh its text
     // immediately when the user changes which quota windows are visible.
-    #[cfg(target_os = "linux")]
-    linux::refresh_usage(app);
-    #[cfg(target_os = "macos")]
-    {
-        let app = app.clone();
-        tauri::async_runtime::spawn(async move {
-            let Some(state) = app.try_state::<Arc<AppState>>() else {
-                return;
-            };
-            let usage = state.usage.read().await.clone();
-            let config = state.config.read().await.clone();
-            update_usage(&app, &usage, &config);
-        });
-    }
+    refresh_snapshots(app);
 }
 
 pub fn show_floating_context_menu(
@@ -347,15 +344,41 @@ pub fn handle_context_menu_event(app: &AppHandle, event: MenuEvent) {
     }
 }
 
-pub fn update_usage(app: &AppHandle, usage: &CodexUsage, config: &AppConfig) {
+pub fn update_usage(app: &AppHandle, _usage: &CodexUsage, _config: &AppConfig) {
+    refresh_snapshots(app);
+}
+
+pub fn update_antigravity(app: &AppHandle, _usage: &AntigravityUsage, _config: &AppConfig) {
+    refresh_snapshots(app);
+}
+
+fn refresh_snapshots(app: &AppHandle) {
     #[cfg(target_os = "linux")]
-    let _ = config; // Linux reads the current config inside its commit lock.
+    linux::refresh_usage(app);
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let Some(state) = app.try_state::<Arc<AppState>>() else {
+            return;
+        };
+        let usage = state.usage.read().await.clone();
+        let antigravity = state.antigravity_usage.read().await.clone();
+        let config = state.config.read().await.clone();
+        update_snapshot(&app, &usage, &antigravity, &config);
+    });
+}
+
+fn update_snapshot(
+    app: &AppHandle,
+    usage: &CodexUsage,
+    antigravity: &AntigravityUsage,
+    config: &AppConfig,
+) {
     let values: Vec<_> = usage
         .visible_windows(true, true)
         .into_iter()
         .map(quota_value)
         .collect();
-    let tooltip = if values.is_empty() {
+    let mut tooltip = if values.is_empty() {
         format!(
             "Codex\n{}",
             if usage.status == "available" {
@@ -367,13 +390,24 @@ pub fn update_usage(app: &AppHandle, usage: &CodexUsage, config: &AppConfig) {
     } else {
         format!("Codex\n{}", values.join("\n"))
     };
+    if config.antigravity_enabled {
+        let value = gemini_value(antigravity, config.uses_chinese());
+        tooltip.push_str(&format!("\nAntigravity · Gemini\n{value}"));
+    }
     if let Some(tray) = app.tray_by_id("main-tray") {
         let _ = tray.set_tooltip(Some(tooltip));
-        #[cfg(target_os = "linux")]
-        linux::refresh_usage(app);
         #[cfg(target_os = "macos")]
         {
-            let title = compact_menu_bar_title(config, usage);
+            let mut title = compact_menu_bar_title(config, usage);
+            if config.compact_widget_enabled
+                && config.antigravity_enabled
+                && config.compact_show_antigravity
+            {
+                title = format!(
+                    "C {title} | G {}",
+                    gemini_value(antigravity, config.uses_chinese())
+                );
+            }
             // Keep a recognizable, purpose-built template icon beside the
             // quota. Unlike the full-color app icon, this remains crisp and
             // visible in both light and dark macOS menu bars.
@@ -384,6 +418,237 @@ pub fn update_usage(app: &AppHandle, usage: &CodexUsage, config: &AppConfig) {
             // the previous title on macOS. An explicit empty title clears it.
             let _ = tray.set_title(Some(title));
         }
+    }
+}
+
+pub(super) fn gemini_value(usage: &AntigravityUsage, _chinese: bool) -> String {
+    if usage.status != "available" {
+        return "—".into();
+    }
+    // The two slots represent reported ordinary Gemini windows. An absent
+    // slot stays absent; an explicitly unknown percentage is shown as a dash.
+    let mut windows: [Option<Option<f64>>; 2] = [None, None];
+    for quota in &usage.quotas {
+        let Some(minutes) =
+            ordinary_gemini_window(&quota.model_id, &quota.model_label, quota.window_minutes)
+        else {
+            continue;
+        };
+        let index = usize::from(minutes == 10_080);
+        let remaining = quota
+            .remaining_percent
+            .filter(|value| value.is_finite() && (0.0..=100.0).contains(value));
+        match windows[index] {
+            None | Some(None) => windows[index] = Some(remaining),
+            Some(Some(previous)) => {
+                if remaining.is_some_and(|current| current < previous) {
+                    windows[index] = Some(remaining);
+                }
+            }
+        }
+    }
+    let values: Vec<_> = windows
+        .into_iter()
+        .enumerate()
+        .filter_map(|(index, remaining)| {
+            let label = if index == 0 { "5h" } else { "W" };
+            remaining.map(|remaining| match remaining {
+                Some(value) => format!("{label} {value:.0}%"),
+                None => format!("{label} —"),
+            })
+        })
+        .collect();
+    if values.is_empty() {
+        "—".into()
+    } else {
+        values.join(" · ")
+    }
+}
+
+fn normalized_quota_name(value: &str) -> String {
+    value
+        .to_ascii_lowercase()
+        .replace(['_', '-'], " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn named_cadence(value: &str) -> Option<i64> {
+    let normalized = normalized_quota_name(value);
+    let mut words: Vec<_> = normalized.split_whitespace().collect();
+    while words
+        .last()
+        .is_some_and(|word| matches!(*word, "limit" | "limits" | "quota" | "remaining"))
+    {
+        words.pop();
+    }
+    match words.join(" ").as_str() {
+        "session" | "5h" | "5 hour" | "5 hours" | "five hour" | "five hours" => Some(300),
+        "weekly" | "week" | "7d" => Some(10_080),
+        _ => None,
+    }
+}
+
+/// A model-specific Gemini allowance is distinct from the ordinary Gemini
+/// Models pool even when both happen to have the same cadence or percentage.
+fn ordinary_gemini_window(id: &str, label: &str, window_minutes: Option<i64>) -> Option<i64> {
+    let scope = format!("{id} {label}").to_ascii_lowercase();
+    if [
+        "image",
+        "imagen",
+        "nanobanana",
+        "autocomplete",
+        "embedding",
+        "audio",
+        "video",
+        "veo",
+        "tts",
+        "speech",
+    ]
+    .iter()
+    .any(|word| scope.contains(word))
+    {
+        return None;
+    }
+    let segments: Vec<_> = id.split('/').collect();
+    let leaf = normalized_quota_name(segments.last().copied().unwrap_or_default());
+    let gemini_id_tail = leaf
+        .strip_prefix("gemini models ")
+        .or_else(|| leaf.strip_prefix("gemini "));
+    let id_cadence = gemini_id_tail.and_then(named_cadence);
+    if gemini_id_tail.is_some() && id_cadence.is_none() {
+        return None;
+    }
+    let group_cadence = segments
+        .iter()
+        .take(segments.len().saturating_sub(1))
+        .any(|part| {
+            matches!(
+                normalized_quota_name(part).as_str(),
+                "gemini" | "gemini models"
+            )
+        })
+        .then(|| named_cadence(&leaf))
+        .flatten();
+    let label = label.trim().to_ascii_lowercase();
+    let label = label.strip_prefix("google ").unwrap_or(&label);
+    let generic_label = matches!(label, "gemini" | "gemini models");
+    let label_cadence = ["gemini models", "gemini"].into_iter().find_map(|prefix| {
+        let rest = label.strip_prefix(prefix)?.trim_start();
+        let first = rest.chars().next()?;
+        if !matches!(first, '·' | ':' | '|' | '/' | '–' | '-') {
+            return None;
+        }
+        named_cadence(rest[first.len_utf8()..].trim())
+    });
+    if id_cadence.is_none() && group_cadence.is_none() && label_cadence.is_none() && !generic_label
+    {
+        return None;
+    }
+    window_minutes
+        .filter(|minutes| matches!(*minutes, 300 | 10_080))
+        .or(id_cadence)
+        .or(group_cadence)
+        .or(label_cadence)
+}
+
+#[cfg(test)]
+mod gemini_summary_tests {
+    use super::{gemini_value, ordinary_gemini_window};
+    use crate::antigravity::AntigravityUsage;
+    use serde_json::{Value, json};
+
+    fn snapshot(rows: Value) -> AntigravityUsage {
+        let mut usage = AntigravityUsage::connecting();
+        usage.status = "available".into();
+        usage.quotas = serde_json::from_value(rows).unwrap();
+        usage
+    }
+
+    fn row(id: &str, label: &str, remaining: Option<f64>) -> Value {
+        json!({"modelId": id, "modelLabel": label, "remainingPercent": remaining,
+            "resetAt": null, "resetDescription": null})
+    }
+
+    #[test]
+    fn tray_shows_each_reported_ordinary_gemini_window_in_cadence_order() {
+        let usage = snapshot(json!([
+            row(
+                "group-0/gemini-weekly",
+                "Gemini Models · Weekly Limit Remaining",
+                Some(28.0)
+            ),
+            row(
+                "group-1/third-party-weekly",
+                "Claude and GPT models · Weekly",
+                Some(2.0)
+            ),
+            row(
+                "group-0/gemini-session",
+                "Gemini Models · Five Hour Limit Remaining",
+                Some(49.0)
+            ),
+            row(
+                "group-0/gemini-argon-weekly",
+                "Gemini Models · Weekly",
+                Some(1.0)
+            ),
+            row(
+                "group-0/gemini-image-weekly",
+                "Gemini Models · Weekly",
+                Some(0.0)
+            )
+        ]));
+        assert_eq!(gemini_value(&usage, false), "5h 49% · W 28%");
+    }
+
+    #[test]
+    fn weekly_only_unknown_and_zero_do_not_invent_an_entitlement() {
+        let unknown = snapshot(json!([row(
+            "gemini-weekly",
+            "Gemini Models · Weekly",
+            None
+        )]));
+        assert_eq!(gemini_value(&unknown, false), "W —");
+        let zero = snapshot(json!([row(
+            "gemini-weekly",
+            "Gemini Models · Weekly",
+            Some(0.0)
+        )]));
+        assert_eq!(gemini_value(&zero, false), "W 0%");
+        assert_eq!(gemini_value(&AntigravityUsage::connecting(), false), "—");
+    }
+
+    #[test]
+    fn duplicate_windows_prefer_measured_quota_and_do_not_conflate_models() {
+        let usage = snapshot(json!([
+            row("gemini/session", "Gemini · Session", None),
+            row(
+                "group-0/gemini-session",
+                "Gemini Models · Session",
+                Some(80.0)
+            ),
+            row(
+                "group-0/gemini-session",
+                "Gemini Models · Session",
+                Some(60.0)
+            ),
+            row("gemini-pro", "Gemini Pro", Some(1.0))
+        ]));
+        assert_eq!(gemini_value(&usage, false), "5h 60%");
+        assert_eq!(
+            ordinary_gemini_window("unknown", "Gemini Pro", Some(300)),
+            None
+        );
+        assert_eq!(
+            ordinary_gemini_window("unknown", "Gemini Models", Some(300)),
+            Some(300)
+        );
+        assert_eq!(
+            ordinary_gemini_window("gemini-weekly", "Gemini Models", Some(300)),
+            Some(300)
+        );
     }
 }
 
@@ -482,7 +747,16 @@ fn request_refresh(app: &AppHandle) {
             .await
             .clone()
         {
-            let _ = sender.send(CodexControl::Refresh).await;
+            let _ = sender.try_send(CodexControl::Refresh);
+        }
+        if let Some(sender) = app
+            .state::<Arc<AppState>>()
+            .antigravity_control
+            .read()
+            .await
+            .clone()
+        {
+            let _ = sender.try_send(AntigravityControl::Refresh);
         }
     });
 }

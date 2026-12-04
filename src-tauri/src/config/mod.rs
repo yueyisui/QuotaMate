@@ -3,7 +3,7 @@ use std::{fs, path::PathBuf};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-pub const CONFIG_VERSION: u32 = 5;
+pub const CONFIG_VERSION: u32 = 6;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -46,6 +46,8 @@ pub struct AppConfig {
     pub compact_widget_locked: bool,
     pub compact_show_five_hour: bool,
     pub compact_show_weekly: bool,
+    pub antigravity_enabled: bool,
+    pub compact_show_antigravity: bool,
     pub compact_position: Option<WindowPosition>,
     pub pet_enabled: bool,
     pub pet_image: Option<String>,
@@ -54,6 +56,7 @@ pub struct AppConfig {
     pub pet_scale: f64,
     pub pet_position: Option<WindowPosition>,
     pub pet_always_on_top: bool,
+    pub pet_quota_source: String,
     pub opacity: f64,
     pub refresh_interval: u64,
     pub show_five_hour: bool,
@@ -76,6 +79,8 @@ impl Default for AppConfig {
             compact_widget_locked: false,
             compact_show_five_hour: true,
             compact_show_weekly: true,
+            antigravity_enabled: true,
+            compact_show_antigravity: true,
             compact_position: None,
             pet_enabled: false,
             pet_image: None,
@@ -84,6 +89,7 @@ impl Default for AppConfig {
             pet_scale: 1.0,
             pet_position: None,
             pet_always_on_top: true,
+            pet_quota_source: "codex".into(),
             opacity: 0.92,
             refresh_interval: 60,
             show_five_hour: true,
@@ -104,6 +110,9 @@ impl AppConfig {
         self.refresh_interval = self.refresh_interval.clamp(30, 3600);
         self.pet_scale = self.pet_scale.clamp(0.7, 1.5);
         self.opacity = self.opacity.clamp(0.35, 1.0);
+        if !matches!(self.pet_quota_source.as_str(), "codex" | "antigravity") {
+            self.pet_quota_source = "codex".into();
+        }
         if !matches!(
             self.pet_preset.as_str(),
             "cat" | "dog" | "rocket" | "car" | "robot" | "tiga" | "custom"
@@ -239,7 +248,7 @@ pub fn save(app: &AppHandle, config: &AppConfig) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{AppConfig, is_valid_time};
+    use super::{AppConfig, CONFIG_VERSION, is_valid_time};
 
     #[test]
     fn validates_24_hour_times() {
@@ -281,6 +290,34 @@ mod tests {
         };
         config.normalize();
         assert_eq!(config.language, "system");
+    }
+
+    #[test]
+    fn existing_config_gets_independent_provider_defaults() {
+        let mut config: AppConfig = serde_json::from_str(
+            r#"{"configVersion":5,"compactShowWeekly":false,"petPreset":"dog"}"#,
+        )
+        .unwrap();
+        config.normalize();
+        assert_eq!(config.config_version, CONFIG_VERSION);
+        assert!(config.antigravity_enabled);
+        assert!(config.compact_show_antigravity);
+        assert_eq!(config.pet_quota_source, "codex");
+        assert_eq!(config.pet_preset, "dog");
+        assert!(!config.compact_show_weekly);
+    }
+
+    #[test]
+    fn pet_source_normalization_preserves_a_valid_choice() {
+        let mut config = AppConfig {
+            pet_quota_source: "antigravity".into(),
+            ..AppConfig::default()
+        };
+        config.normalize();
+        assert_eq!(config.pet_quota_source, "antigravity");
+        config.pet_quota_source = "invalid".into();
+        config.normalize();
+        assert_eq!(config.pet_quota_source, "codex");
     }
 
     #[test]

@@ -1,8 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppConfig, CodexUsage, PetImageHistoryEntry, RuntimeStatus } from "../types";
+import type { AntigravityUsage, AppConfig, CodexUsage, PetImageHistoryEntry, RuntimeStatus } from "../types";
 
 export const backend = {
   getUsage: () => invoke<CodexUsage>("get_usage"),
+  getAntigravityUsage: () => invoke<AntigravityUsage>("get_antigravity_usage"),
   getConfig: () => invoke<AppConfig>("get_config"),
   getRuntimeStatus: () => invoke<RuntimeStatus>("get_runtime_status"),
   getAppVersion: () => invoke<string>("app_version"),

@@ -3,10 +3,11 @@ import { listen } from "@tauri-apps/api/event";
 import { backend } from "../services/backend";
 import { resolvedLanguage } from "../i18n";
 import { createConfigSaveQueue } from "../services/configSaveQueue";
-import type { AppConfig, CodexUsage, RuntimeStatus } from "../types";
+import type { AntigravityUsage, AppConfig, CodexUsage, RuntimeStatus } from "../types";
 
 export function useAppData() {
   const [usage, setUsage] = useState<CodexUsage | null>(null);
+  const [antigravityUsage, setAntigravityUsage] = useState<AntigravityUsage | null>(null);
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [runtime, setRuntime] = useState<RuntimeStatus | null>(null);
   const [appVersion, setAppVersion] = useState("");
@@ -30,31 +31,53 @@ export function useAppData() {
 
   useEffect(() => {
     let mounted = true;
-    Promise.all([
-      backend.getUsage(),
-      backend.getConfig(),
-      backend.getRuntimeStatus(),
-      backend.getAppVersion(),
-    ])
-      .then(([nextUsage, nextConfig, nextRuntime, version]) => {
-        if (!mounted) return;
-        setUsage(nextUsage);
-        receiveConfig(nextConfig);
-        setRuntime(nextRuntime);
-        setAppVersion(version);
-      })
-      .catch((reason) => mounted && setError(String(reason)));
-
+    const revisions = { usage: 0, antigravity: 0, config: 0, runtime: 0 };
     const unlisteners = [
-      listen<CodexUsage>("usage-updated", ({ payload }) => setUsage(payload)),
-      listen<AppConfig>("config-updated", ({ payload }) => receiveConfig(payload)),
-      listen<RuntimeStatus>("runtime-status-updated", ({ payload }) =>
-        setRuntime(payload),
-      ),
+      listen<CodexUsage>("usage-updated", ({ payload }) => {
+        if (mounted) { revisions.usage++; setUsage(payload); }
+      }),
+      listen<AntigravityUsage>("antigravity-usage-updated", ({ payload }) => {
+        if (mounted) { revisions.antigravity++; setAntigravityUsage(payload); }
+      }),
+      listen<AppConfig>("config-updated", ({ payload }) => {
+        if (mounted) { revisions.config++; receiveConfig(payload); }
+      }),
+      listen<RuntimeStatus>("runtime-status-updated", ({ payload }) => {
+        if (mounted) { revisions.runtime++; setRuntime(payload); }
+      }),
     ];
+
+    // Subscribe before requesting snapshots, and never let a delayed initial
+    // response overwrite a newer push notification from either provider.
+    void Promise.allSettled(unlisteners).then(() => {
+      if (!mounted) return;
+      const initial = { ...revisions };
+      void Promise.all([
+        backend.getUsage(), backend.getConfig(),
+        backend.getRuntimeStatus(), backend.getAppVersion(),
+      ]).then(([nextUsage, nextConfig, nextRuntime, version]) => {
+        if (!mounted) return;
+        if (revisions.usage === initial.usage) setUsage(nextUsage);
+        if (revisions.config === initial.config) receiveConfig(nextConfig);
+        if (revisions.runtime === initial.runtime) setRuntime(nextRuntime);
+        setAppVersion(version);
+      }).catch((reason) => { if (mounted) setError(String(reason)); });
+
+      // Antigravity initialization remains independent of Codex.
+      void backend.getAntigravityUsage().then((next) => {
+        if (mounted && revisions.antigravity === initial.antigravity) setAntigravityUsage(next);
+      }).catch(() => {
+        if (mounted && revisions.antigravity === initial.antigravity) setAntigravityUsage({
+          quotas: [], accountLabel: null, planType: null, lastUpdated: null,
+          status: "unavailable", errorCode: "connectionFailed", error: null,
+        });
+      });
+    });
     return () => {
       mounted = false;
-      void Promise.all(unlisteners).then((items) => items.forEach((unlisten) => unlisten()));
+      void Promise.allSettled(unlisteners).then((items) => items.forEach((item) => {
+        if (item.status === "fulfilled") item.value();
+      }));
     };
   }, [receiveConfig]);
 
@@ -88,5 +111,5 @@ export function useAppData() {
     }
   }, []);
 
-  return { usage, config, runtime, appVersion, error, setError, setConfig: receiveConfig, saveConfig, patchConfig, refresh };
+  return { usage, antigravityUsage, config, runtime, appVersion, error, setError, setConfig: receiveConfig, saveConfig, patchConfig, refresh };
 }

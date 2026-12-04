@@ -1,7 +1,7 @@
 <div align="center">
   <img src="src-tauri/icons/icon.png" width="96" alt="QuotaMate icon" />
   <h1>QuotaMate</h1>
-  <p><strong>Keep Codex quota in your menu bar, system tray, or desktop pet</strong></p>
+  <p><strong>Keep Codex and Antigravity quota in your menu bar, system tray, or desktop pet</strong></p>
   <p><a href="README.md">简体中文</a> · <a href="README_EN.md">English</a></p>
   <p>
     <img alt="Windows 10 / 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows" />
@@ -14,9 +14,9 @@
   <p><a href="https://github.com/yueyisui/QuotaMate/releases/latest"><strong>Download the latest release</strong></a> · <a href="#first-run">First run</a> · <a href="#build-from-source">Build from source</a></p>
 </div>
 
-QuotaMate is a lightweight Codex quota companion. It reads the **5-hour quota, weekly quota, reset times, and reset credits** returned by the local Codex CLI, then keeps them visible through a compact display or a desktop pet.
+QuotaMate is a lightweight local quota companion. It reads the **5-hour quota, weekly quota, reset times, and reset credits** returned by the local Codex CLI, and the **model quotas and reset times** from a running Antigravity instance, then keeps them visible through a compact display or a desktop pet.
 
-It reuses your existing Codex sign-in. There is no token to paste, no web scraping, and no QuotaMate-hosted service receiving your usage data.
+It reuses your existing local Codex and Antigravity sign-ins. There is no token to paste, no web scraping, and no QuotaMate-hosted service receiving your usage data.
 
 > [!IMPORTANT]
 > QuotaMate is an independent community project, not an official OpenAI product. Releases support Windows x64, Apple Silicon Macs, and Ubuntu x64.
@@ -28,9 +28,21 @@ It reuses your existing Codex sign-in. There is no token to paste, no web scrapi
 | Live quota | Shows the account's reported quota windows, countdowns, and exact reset times; adapts when no 5-hour window is reported |
 | Two glanceable modes | Native macOS menu bar / Ubuntu top bar / Windows compact widget, or a cross-platform desktop pet |
 | Custom pets | Imports transparent PNG, WebP, or animated GIF files and keeps a local history |
-| Local first | Talks directly to the local Codex App Server, with no extra quota service |
+| Two quota sources | Codex and Antigravity refresh independently; an unavailable source does not block the other |
+| Local first | Talks directly to the local Codex App Server and Antigravity language server |
 | Scheduler | Runs one minimal, read-only Codex session at selected local times |
 | Desktop-friendly | Bilingual UI, multi-monitor support, position memory, opacity, and autostart |
+
+## Antigravity quota
+
+- Open Antigravity on the same computer and sign in. QuotaMate discovers its local language server automatically.
+- The dashboard shows Codex and Gemini 5-hour/weekly quotas and reset times. Account, plan and other model data are kept in expandable Details.
+- Compact mode uses two short `C`/`G` rows with the reported `5h`/`W` percentages. Weekly-only accounts omit `5h`; plan prices never determine available windows.
+- Settings let you disable Antigravity monitoring, hide Gemini in compact mode, or make pet energy follow Antigravity · Gemini. Pet energy follows Codex by default.
+- Queries only read quota status and do not send model prompts. Not running, connection failures, and unknown percentages remain distinct; disabling monitoring clears old data.
+- Antigravity's local interface is internal and may change with updates. Missing percentages and quota periods are never invented as 0%, 100%, or a fixed weekly allowance.
+
+These are Antigravity model quotas, separate from Gemini web chat and Gemini API usage.
 
 ## Compact mode
 
@@ -114,11 +126,11 @@ The scheduler can start one minimal Codex session at multiple local times:
 
 ## Download and install
 
-Open [GitHub Releases](https://github.com/yueyisui/QuotaMate/releases/latest) and download the file for your system. Windows, macOS, and Ubuntu share one version number and ship in the same release.
+Open [GitHub Releases](https://github.com/yueyisui/QuotaMate/releases/latest) and download the file for your system. v0.2.0 ships first for Windows. macOS and Ubuntu downloads remain available in v0.1.6.
 
 | Platform | Current support | Recommended file | Installation |
 | --- | --- | --- | --- |
-| Windows | Windows 10/11 x64 | [0.1.6 installer](https://github.com/yueyisui/QuotaMate/releases/download/v0.1.6/QuotaMate_0.1.6_x64-setup.exe) | Run the installer, or use the portable EXE from the same release |
+| Windows | Windows 10/11 x64 | [0.2.0 installer](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.0/QuotaMate_0.2.0_x64-setup.exe) | Run the installer, or use the portable EXE from the same release |
 | macOS | macOS 10.15+, Apple Silicon | [0.1.6 DMG](https://github.com/yueyisui/QuotaMate/releases/download/v0.1.6/QuotaMate_0.1.6_aarch64.dmg) | Open the DMG and drag QuotaMate into Applications |
 | Ubuntu | 22.04 / 24.04 LTS x64 | `QuotaMate_0.1.6_amd64.deb` / `.AppImage` | Prefer `sudo apt install ./QuotaMate_0.1.6_amd64.deb`; see [Ubuntu setup](docs/ubuntu-first-run.md) |
 
@@ -164,11 +176,12 @@ Hidden mode removes live quota text and the desktop pet while keeping the menu b
   <img src="docs/images/local-data-flow.svg" width="900" alt="QuotaMate local data flow" />
 </p>
 
-QuotaMate locates `codex` on the machine, starts the official Codex App Server, and sends quota data to the UI over local Tauri IPC.
+QuotaMate locates `codex` on the machine, starts the official Codex App Server, and sends quota data to the UI over local Tauri IPC. When enabled, Antigravity monitoring also connects to the current user's running local language server.
 
 - Does not ask you to enter, copy, or import an access token.
 - Does not write Authorization headers, cookies, or Codex conversation content.
 - Does not upload quota data to a QuotaMate-hosted server or another third-party service.
+- Antigravity queries use only loopback ports owned by identified processes. A transient local CSRF session value is used only for these requests, never logged or saved. Google OAuth credential files are not read.
 - Keeps settings, custom pet images, and runtime logs locally; likely authentication data is redacted from logs.
 - Uses temporary sessions, a dedicated working directory, and a read-only sandbox for scheduled runs.
 

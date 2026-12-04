@@ -1,3 +1,4 @@
+mod antigravity;
 mod app_state;
 mod codex;
 mod commands;
@@ -39,6 +40,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             commands::get_usage,
+            commands::get_antigravity_usage,
             commands::get_config,
             commands::get_runtime_status,
             commands::save_config,
@@ -89,6 +91,11 @@ pub fn run() {
             let codex_state = state.clone();
             tauri::async_runtime::spawn(async move {
                 codex::app_server::start(app_handle, codex_state).await;
+            });
+            let app_handle = app.handle().clone();
+            let antigravity_state = state.clone();
+            tauri::async_runtime::spawn(async move {
+                antigravity::start(app_handle, antigravity_state).await;
             });
             let app_handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {

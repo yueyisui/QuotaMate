@@ -436,7 +436,7 @@ def run(args):
             mock.chmod(0o755)
             config = home / ".config/com.quotamate.app/config.json"
             config.parent.mkdir(parents=True, exist_ok=True)
-            config.write_text(json.dumps({"configVersion": 5, "language": "en", "petPreset": "car",
+            config.write_text(json.dumps({"configVersion": 5, "language": "en", "petPreset": "car", "antigravityEnabled": False,
                                          "petEnabled": True, "compactWidgetEnabled": False,
                                          "petScale": 1, "opacity": 0.65, "petPosition": {"x": 400, "y": 300},
                                          "petAlwaysOnTop": True, "schedulerEnabled": False,

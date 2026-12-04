@@ -133,7 +133,7 @@ def main():
         mock.chmod(0o755)
         config_path = root / ".config/com.quotamate.app/config.json"
         config_path.parent.mkdir(parents=True)
-        config_path.write_text(json.dumps({"language": "en", "petPreset": "car", "petScale": 0.7, "triggers": [{
+        config_path.write_text(json.dumps({"language": "en", "petPreset": "car", "petScale": 0.7, "antigravityEnabled": False, "triggers": [{
             "id": "smoke", "enabled": True, "time": datetime.datetime.now().strftime("%H:%M"),
             "label": "Smoke", "lastRun": None, "lastRunDate": None, "lastStatus": None, "lastResult": None,
         }]}))

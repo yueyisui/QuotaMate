@@ -1,78 +1,25 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import "./App.css";
 import { UsageCard } from "./components/UsageCard";
+import { AntigravityQuota } from "./components/AntigravityQuota";
+import { QuotaSummary } from "./components/QuotaSummary";
 import { Toggle } from "./components/Toggle";
 import { energyState, PetAvatar, PET_PRESETS, usageEnergy } from "./components/PetAvatar";
 import type { BuiltInPet } from "./components/PetAvatar";
 import { useAppData } from "./hooks/useAppData";
+import { useWindowGesture } from "./hooks/useWindowGesture";
 import { localeName, petName, translator, type LanguagePreference } from "./i18n";
 import { backend } from "./services/backend";
 import { quotaShortLabel, quotaWindows } from "./services/quota";
+import { geminiEnergy } from "./services/antigravity";
 import type { AppConfig, CodexUsage, PetImageHistoryEntry, Trigger } from "./types";
 
 type Page = "usage" | "scheduler" | "settings" | "about";
 // Keep Linux UI selection independent of WebKit's user-agent string.
 const IS_LINUX = __QUOTAMATE_PLATFORM__ === "linux";
 const IS_MACOS = !IS_LINUX && navigator.userAgent.includes("Mac OS X");
-
-type PressGesture = {
-  pointerId: number;
-  startX: number;
-  startY: number;
-  dragging: boolean;
-  draggable: boolean;
-  timer: number | null;
-};
-
-function useClickOrDrag(enabled: boolean, draggable: boolean, onClick: () => void) {
-  const gesture = useRef<PressGesture | null>(null);
-  const beginDrag = (current: PressGesture | null) => {
-    if (!current || current.dragging || !current.draggable) return;
-    current.dragging = true;
-    if (current.timer !== null) window.clearTimeout(current.timer);
-    current.timer = null;
-    void getCurrentWindow().startDragging();
-  };
-  const cancel = () => {
-    if (gesture.current?.timer !== null && gesture.current?.timer !== undefined) {
-      window.clearTimeout(gesture.current.timer);
-    }
-    gesture.current = null;
-  };
-  return {
-    onPointerDown: (event: ReactPointerEvent<HTMLElement>) => {
-      if (!enabled || event.button !== 0 || (event.target as Element).closest("[data-no-window-gesture]")) return;
-      cancel();
-      const current: PressGesture = {
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        dragging: false,
-        draggable,
-        timer: null,
-      };
-      if (draggable) current.timer = window.setTimeout(() => beginDrag(current), 180);
-      gesture.current = current;
-      event.preventDefault();
-    },
-    onPointerMove: (event: ReactPointerEvent<HTMLElement>) => {
-      const current = gesture.current;
-      if (!current || current.pointerId !== event.pointerId || !current.draggable) return;
-      if (Math.hypot(event.clientX - current.startX, event.clientY - current.startY) >= 4) beginDrag(current);
-    },
-    onPointerUp: (event: ReactPointerEvent<HTMLElement>) => {
-      const current = gesture.current;
-      if (!current || current.pointerId !== event.pointerId) return;
-      const wasDragging = current.dragging;
-      cancel();
-      if (!wasDragging) onClick();
-    },
-    onPointerCancel: cancel,
-  };
-}
 
 function createId() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
@@ -143,22 +90,25 @@ function ResetCreditsCard({ credits, language, compact = false }: {
 }
 
 function UsageContent() {
-  const { usage, config, error, refresh } = useAppData();
+  const { usage, antigravityUsage, config, error, refresh } = useAppData();
   const t = translator(config?.language);
   if (!usage || !config) return <Loading />;
   return (
     <div className="page-content">
       <div className="page-title-row">
-        <div><p className="eyebrow">{t("liveSnapshot")}</p><div className="usage-title"><h1>{t("codexUsage")}</h1><span className="plan-badge">{formatPlan(usage.planType, t("planUnavailable"))}</span></div></div>
+        <div><p className="eyebrow">{t("liveSnapshot")}</p><h1>{t("usageOverview")}</h1></div>
         <button className="button button--primary" onClick={refresh}>↻ {t("refresh")}</button>
       </div>
+      {error && <div className="status-banner status-banner--unavailable">{error}</div>}
+      <div className="usage-providers">
+      <section className="provider-section provider-section--codex">
+      <div className="provider-heading"><div><span className="provider-mark">C</span><h2>{t("codexUsage")}</h2></div><span className="plan-badge">{formatPlan(usage.planType, t("planUnavailable"))}</span></div>
       {usage.status !== "available" && (
         <div className={`status-banner status-banner--${usage.status}`}>
           <span className="status-dot" />
           <div><strong>{usage.status === "connecting" ? t("connecting") : t("unavailable")}</strong><small>{usage.error ?? t("waitingSnapshot")}</small></div>
         </div>
       )}
-      {error && <div className="status-banner status-banner--unavailable">{error}</div>}
       <div className="usage-stack">
         <QuotaCards usage={usage} config={config} showFiveHour={config.showFiveHour} showWeekly={config.showWeekly} />
       </div>
@@ -167,6 +117,9 @@ function UsageContent() {
         <div><span>{t("currentAccount")}</span><strong>{usage.accountLabel ?? t("accountUnknown")}</strong></div>
         <div><span>{t("nextTrigger")}</span><strong>{nextTrigger(config, t("none"))}</strong></div>
         <div><span>{t("lastUpdated")}</span><strong>{formatLastUpdated(usage.lastUpdated, config.language)}</strong></div>
+      </div>
+      </section>
+      <AntigravityQuota usage={antigravityUsage} config={config} />
       </div>
     </div>
   );
@@ -287,6 +240,7 @@ function SettingsPage() {
         <Toggle label={t("runBackground")} checked={config.runInBackground} onChange={(runInBackground) => patch({ runInBackground })} />
       </SettingsSection>
       <SettingsSection title={t("usage")}>
+        <Toggle label={t("monitorAntigravity")} description={t("monitorAntigravityDesc")} checked={config.antigravityEnabled} onChange={(antigravityEnabled) => patch({ antigravityEnabled })} />
         <label className="setting-row"><span><strong>{t("refreshInterval")}</strong><small>{t("notificationsImmediate")}</small></span>
           <select value={config.refreshInterval} onChange={(event) => patch({ refreshInterval: Number(event.target.value) })}>
             <option value={30}>{t("seconds30")}</option><option value={60}>{t("minute1")}</option><option value={120}>{t("minutes2")}</option><option value={300}>{t("minutes5")}</option>
@@ -304,9 +258,11 @@ function SettingsPage() {
           <button className={!config.compactShowFiveHour && config.compactShowWeekly ? "active" : ""} onClick={() => patch({ compactShowFiveHour: false, compactShowWeekly: true })}>{t("onlyWeekly")}</button>
           <button className={config.compactShowFiveHour && config.compactShowWeekly ? "active" : ""} onClick={() => patch({ compactShowFiveHour: true, compactShowWeekly: true })}>{t("showAll")}</button>
         </div></div>
+        <Toggle label={t("compactShowAntigravity")} description={t("geminiSummaryDesc")} checked={config.compactShowAntigravity} onChange={(compactShowAntigravity) => patch({ compactShowAntigravity })} />
         {!IS_MACOS && !IS_LINUX && <Toggle label={t("lockCompact")} checked={config.compactWidgetLocked} onChange={(compactWidgetLocked) => patch({ compactWidgetLocked })} />}
         <Toggle label={t("enablePet")} checked={config.petEnabled} onChange={(petEnabled) => patch({ petEnabled, compactWidgetEnabled: petEnabled ? false : config.compactWidgetEnabled })} />
         <Toggle label={t("petAlwaysTop")} checked={config.petAlwaysOnTop} onChange={(petAlwaysOnTop) => patch({ petAlwaysOnTop })} />
+        <label className="setting-row"><span><strong>{t("petQuotaSource")}</strong><small>{t("petQuotaSourceDesc")}</small></span><select value={config.petQuotaSource} onChange={(event) => patch({ petQuotaSource: event.target.value as AppConfig["petQuotaSource"] })}><option value="codex">Codex</option><option value="antigravity">{t("geminiSource")}</option></select></label>
         <div className="pet-picker">
           <div className="pet-picker__title"><strong>{t("builtInPets")}</strong><small>{t("petStateDesc")}</small></div>
           <div className="pet-preset-grid">
@@ -335,7 +291,7 @@ function SettingsSection({ title, children }: { title: string; children: React.R
 }
 
 function AboutPage() {
-  const { runtime, appVersion, config } = useAppData();
+  const { runtime, antigravityUsage, appVersion, config } = useAppData();
   const t = translator(config?.language);
   return (
     <div className="page-content about-page">
@@ -344,6 +300,7 @@ function AboutPage() {
         <div><span>{t("appVersion")}</span><strong>{appVersion}</strong></div>
         <div><span>{t("codexCli")}</span><strong>{runtime?.cliVersion ?? t("notDetected")}</strong></div>
         <div><span>{t("appServer")}</span><strong className={`connection connection--${runtime?.appServerStatus}`}>{runtime?.appServerStatus === "connected" ? t("connected") : runtime?.appServerStatus === "reconnecting" ? t("reconnecting") : runtime?.appServerStatus === "unavailable" ? t("unavailable") : t("starting")}</strong></div>
+        <div><span>Antigravity</span><strong>{config?.antigravityEnabled === false ? t("antigravityDisabled") : antigravityUsage?.status === "available" ? t("connected") : antigravityUsage?.status === "unavailable" ? t("antigravityUnavailable") : t("antigravityConnecting")}</strong></div>
       </section>
       {runtime?.lastError && <div className="status-banner status-banner--unavailable">{runtime.lastError}</div>}
       <button className="button" onClick={() => void backend.openLogFolder()}>{t("openLogs")}</button>
@@ -372,31 +329,46 @@ function NavButton({ active, icon, label, onClick }: { active: boolean; icon: st
 }
 
 function CompactWidget() {
-  const { usage, config, saveConfig } = useAppData();
+  const { usage, antigravityUsage, config, saveConfig } = useAppData();
   const [expanded, setExpanded] = useState(false);
+  const collapseTimer = useRef<number | null>(null);
+  const cancelPendingCollapse = () => {
+    if (collapseTimer.current !== null) window.clearTimeout(collapseTimer.current);
+    collapseTimer.current = null;
+  };
   const t = translator(config?.language);
   const visibleWindows = usage && config ? quotaWindows(usage, config.compactShowFiveHour, config.compactShowWeekly) : [];
   const visibleCount = visibleWindows.length;
+  const showGemini = Boolean(config?.antigravityEnabled && config.compactShowAntigravity);
   useEffect(() => {
     if (usage && config) void backend.setCompactExpanded(expanded);
-  }, [visibleCount, expanded, Boolean(usage), Boolean(config)]);
-  useEffect(() => { const promise = listen("compact-collapse", () => setExpanded(false)); return () => { void promise.then((unlisten) => unlisten()); }; }, []);
+  }, [visibleCount, expanded, showGemini, Boolean(usage), Boolean(config)]);
+  useEffect(() => { const promise = listen("compact-collapse", () => { cancelPendingCollapse(); setExpanded(false); }); return () => { cancelPendingCollapse(); void promise.then((unlisten) => unlisten()); }; }, []);
   const expand = (next: boolean) => {
+    cancelPendingCollapse();
     if (expanded === next) return;
     setExpanded(next);
   };
-  const collapsedGesture = useClickOrDrag(!expanded, !config?.compactWidgetLocked, () => expand(true));
+  const collapseAfterLeave = () => {
+    if (!expanded) return;
+    cancelPendingCollapse();
+    // Native resize/reposition can briefly report a leave while the new,
+    // larger surface is still being placed beneath the pointer.
+    collapseTimer.current = window.setTimeout(() => expand(false), 180);
+  };
+  const gesture = useWindowGesture({ enabled: true, draggable: !config?.compactWidgetLocked, onClick: () => expand(true) });
   if (!usage || !config) return <Loading />;
   return (
-    <div className={`compact-widget floating-surface ${expanded ? "compact-widget--expanded" : ""} ${config.compactWidgetLocked ? "compact-widget--locked" : ""}`} style={{ opacity: config.opacity }} {...collapsedGesture} onMouseLeave={() => expand(false)} onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); void backend.showFloatingContextMenu("compact"); }}>
+    <div className={`compact-widget floating-surface ${expanded ? "compact-widget--expanded" : ""} ${showGemini ? "compact-widget--dual" : ""} ${config.compactWidgetLocked ? "compact-widget--locked" : ""}`} style={{ opacity: config.opacity }} {...(!expanded ? gesture.surfaceProps : {})} onMouseEnter={cancelPendingCollapse} onMouseLeave={collapseAfterLeave} onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); void backend.showFloatingContextMenu("compact"); }}>
       {!expanded ? <div className="compact-collapsed">
-        <span className="compact-logo">C</span>
-        {visibleWindows.map((window, index) => <span className="compact-quota" key={window.windowMinutes}>
-          {index > 0 && <i />}{quotaShortLabel(window)} <strong>{Math.round(window.remainingPercent)}%</strong>
-        </span>)}
-        {!visibleCount && <span>{t("quotaWaiting")}</span>}
+        <button type="button" className={`drag-grip ${gesture.dragError ? "drag-grip--error" : ""}`} {...gesture.dragHandleProps}
+          title={t(gesture.dragError ? "dragFailed" : config.compactWidgetLocked ? "unlock" : "compactDrag")} aria-label={t(config.compactWidgetLocked ? "unlock" : "compactDrag")}
+          onClick={(event) => { event.stopPropagation(); if (config.compactWidgetLocked) void saveConfig({ ...config, compactWidgetLocked: false }); }}>
+          {config.compactWidgetLocked ? <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.8" /><path d="M5.3 7V4.6a2.7 2.7 0 0 1 5.4 0V7" /></svg> : "⠿"}
+        </button>
+        <QuotaSummary usage={usage} antigravityUsage={antigravityUsage} config={config} compact />
       </div> : <div className="compact-details">
-        <div className="compact-details__bar" data-tauri-drag-region><div><span className="compact-logo">C</span><strong>{t("codexUsage")}</strong><span className="plan-badge plan-badge--compact">{formatPlan(usage.planType, t("planUnavailable"))}</span></div><div>
+        <div className="compact-details__bar"><div><button className="drag-grip" {...gesture.dragHandleProps} disabled={config.compactWidgetLocked} title={t("compactDrag")} aria-label={t("compactDrag")}>⠿</button><strong>{t("usageOverview")}</strong></div><div>
           <button title={t("collapse")} onClick={(event) => { event.stopPropagation(); expand(false); }}>⌄</button>
           <button title={config.compactWidgetLocked ? t("unlock") : t("lock")} onClick={(event) => { event.stopPropagation(); void saveConfig({ ...config, compactWidgetLocked: !config.compactWidgetLocked }); }}>{config.compactWidgetLocked ? "●" : "○"}</button>
           <button title={t("close")} onClick={(event) => { event.stopPropagation(); void backend.disableDisplay("compact"); }}>×</button>
@@ -404,6 +376,7 @@ function CompactWidget() {
         <QuotaCards usage={usage} config={config} />
         <ResetCreditsCard credits={usage.rateLimitResetCredits} language={config.language} compact />
         <div className="compact-facts"><div><span>{t("nextTrigger")}</span><strong>{nextTrigger(config, t("none"))}</strong></div><div><span>{t("lastUpdated")}</span><strong>{formatLastUpdated(usage.lastUpdated, config.language)}</strong></div></div>
+        {config.antigravityEnabled && <AntigravityQuota usage={antigravityUsage} config={config} compact />}
         <button className="text-button" onClick={(event) => { event.stopPropagation(); void backend.showWindow("settings"); }}>{t("settings")}</button>
       </div>}
     </div>
@@ -411,7 +384,7 @@ function CompactWidget() {
 }
 
 function MenuBarPanel() {
-  const { usage, config, refresh } = useAppData();
+  const { usage, antigravityUsage, config, refresh } = useAppData();
   const t = translator(config?.language);
   if (!usage || !config) return <Loading />;
   const openSettings = () => {
@@ -426,13 +399,14 @@ function MenuBarPanel() {
       <QuotaCards usage={usage} config={config} />
       <ResetCreditsCard credits={usage.rateLimitResetCredits} language={config.language} compact />
       <div className="compact-facts"><div><span>{t("nextTrigger")}</span><strong>{nextTrigger(config, t("none"))}</strong></div><div><span>{t("lastUpdated")}</span><strong>{formatLastUpdated(usage.lastUpdated, config.language)}</strong></div></div>
+      {config.antigravityEnabled && <AntigravityQuota usage={antigravityUsage} config={config} compact />}
       <button className="text-button" onClick={openSettings}>{t("settings")}</button>
     </div>
   );
 }
 
 function DesktopPet() {
-  const { usage, config, refresh } = useAppData();
+  const { usage, antigravityUsage, config, refresh } = useAppData();
   const [expanded, setExpanded] = useState(false);
   const [image, setImage] = useState<string | null>(null);
   const collapseTimer = useRef<number | null>(null);
@@ -456,28 +430,33 @@ function DesktopPet() {
       setExpanded(false);
       void backend.setPetExpanded(false);
     };
-    if (IS_LINUX) {
-      // GTK can send leave/enter while resizing beneath the pointer.
-      cancelPendingCollapse();
-      collapseTimer.current = window.setTimeout(collapse, 180);
-    } else collapse();
+    // Native placement can send leave/enter while resizing beneath the pointer.
+    cancelPendingCollapse();
+    collapseTimer.current = window.setTimeout(collapse, 180);
   };
-  const collapsedGesture = useClickOrDrag(!expanded, true, toggleExpanded);
+  const gesture = useWindowGesture({ enabled: true, draggable: true, onClick: toggleExpanded });
   if (!usage || !config) return IS_LINUX ? null : <Loading />;
-  const energy = usageEnergy(usage);
+  const usingGemini = config.petQuotaSource === "antigravity";
+  const energy = usingGemini ? (config.antigravityEnabled ? geminiEnergy(antigravityUsage) : null) : usageEnergy(usage);
   const state = energyState(energy, config.language);
-  const [primaryWindow, secondaryWindow] = quotaWindows(usage);
-  const primaryLabel = !primaryWindow ? t("codexUsage")
-    : primaryWindow.windowMinutes === 10080 ? t("weekly") : quotaShortLabel(primaryWindow);
   const preset = config.petPreset === "custom" ? "cat" : config.petPreset as BuiltInPet;
   const usesCustomImage = config.petPreset === "custom" && image;
+  const avatar = usesCustomImage ? <span className="custom-pet-stage" style={{ backgroundImage: `url("${image}")` }} /> : <PetAvatar preset={preset} energy={energy} language={config.language} />;
   return (
-    <div className={`pet-window pet-window--${state.key} ${IS_LINUX ? "pet-window--linux" : ""} ${expanded ? "pet-window--expanded" : ""}`} style={{ opacity: config.opacity, "--pet-energy": state.color } as React.CSSProperties} {...collapsedGesture} onMouseEnter={IS_LINUX ? cancelPendingCollapse : undefined} onMouseLeave={collapseExpanded} onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); void backend.showFloatingContextMenu("pet"); }}>
-      <div className="pet-toolbar" data-tauri-drag-region={expanded ? true : undefined}><span>⠿</span><button data-no-window-gesture title={t("close")} onClick={() => void backend.disableDisplay("pet")}>×</button></div>
-      {!expanded && secondaryWindow && <div className="pet-quota pet-quota--weekly"><span>{quotaTitle(secondaryWindow.windowMinutes, config.language)}</span><strong>{Math.round(secondaryWindow.remainingPercent)}%</strong></div>}
-      <button className={`pet-character ${usesCustomImage ? "pet-character--custom" : ""}`} aria-label={usesCustomImage ? t("customPetAlt") : t("codexUsage")}>{usesCustomImage ? <span className="custom-pet-stage" style={{ backgroundImage: `url("${image}")` }} /> : <PetAvatar preset={preset} energy={energy} language={config.language} />}</button>
-      {!expanded ? <div className="pet-quota pet-quota--five"><span>{primaryLabel}</span>{primaryWindow && <strong>{Math.round(primaryWindow.remainingPercent)}%</strong>}<small>{state.label}</small></div> : (
-        <div className="pet-details floating-surface"><div className="pet-details__title"><div><span className="pet-details__heading"><strong>{t("codexUsage")}</strong><span className="plan-badge plan-badge--compact">{formatPlan(usage.planType, t("planUnavailable"))}</span></span><small style={{ color: state.color }}>{state.label}{energy !== null && ` · ${Math.round(energy)}%`}</small></div><div><button title={t("collapse")} onClick={toggleExpanded}>⌄</button><button title={t("refresh")} onClick={refresh}>↻</button></div></div><QuotaCards usage={usage} config={config} /><ResetCreditsCard credits={usage.rateLimitResetCredits} language={config.language} compact /><div className="pet-next"><span>{t("nextTrigger")}</span><strong>{nextTrigger(config, t("none"))}</strong></div><button className="text-button" onClick={() => void backend.showWindow("settings")}>{t("settings")}</button></div>
+    <div className={`pet-window pet-window--${state.key} ${IS_LINUX ? "pet-window--linux" : ""} ${expanded ? "pet-window--expanded" : ""}`} style={{ opacity: config.opacity, "--pet-energy": state.color, "--pet-scale": config.petScale } as React.CSSProperties} {...(!expanded ? gesture.surfaceProps : {})} onMouseEnter={cancelPendingCollapse} onMouseLeave={collapseExpanded} onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); void backend.showFloatingContextMenu("pet"); }}>
+      {!expanded ? <>
+        <div className="pet-toolbar"><button className={`drag-grip ${gesture.dragError ? "drag-grip--error" : ""}`} {...gesture.dragHandleProps} title={t(gesture.dragError ? "dragFailed" : "compactDrag")} aria-label={t("compactDrag")}>⠿</button><button data-no-window-gesture title={t("close")} onClick={() => void backend.disableDisplay("pet")}>×</button></div>
+        <button className={`pet-character ${usesCustomImage ? "pet-character--custom" : ""}`} aria-label={t("usageOverview")} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleExpanded(); } }}>{avatar}</button>
+        <div className="pet-readout"><QuotaSummary usage={usage} antigravityUsage={antigravityUsage} config={config} /></div>
+      </> : (
+        <div className="pet-details floating-surface">
+          <div className="pet-details__title"><div className="pet-details__brand"><button className="drag-grip" {...gesture.dragHandleProps} title={t("compactDrag")} aria-label={t("compactDrag")}>⠿</button><span className="pet-details__avatar">{avatar}</span><div><strong>{t("usageOverview")}</strong><small style={{ color: state.color }}>{usingGemini ? "Gemini" : "Codex"} · {state.label}</small></div></div><div><button title={t("collapse")} onClick={toggleExpanded}>⌄</button><button title={t("refresh")} onClick={refresh}>↻</button></div></div>
+          <div className="provider-heading"><div><span className="provider-mark">C</span><h2>{t("codexUsage")}</h2></div><span className="plan-badge plan-badge--compact">{formatPlan(usage.planType, t("planUnavailable"))}</span></div>
+          <QuotaCards usage={usage} config={config} /><ResetCreditsCard credits={usage.rateLimitResetCredits} language={config.language} compact />
+          <div className="pet-next"><span>{t("nextTrigger")}</span><strong>{nextTrigger(config, t("none"))}</strong></div>
+          {config.antigravityEnabled && <AntigravityQuota usage={antigravityUsage} config={config} compact />}
+          <button className="text-button" onClick={() => void backend.showWindow("settings")}>{t("settings")}</button>
+        </div>
       )}
     </div>
   );

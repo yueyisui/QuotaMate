@@ -17,6 +17,25 @@ export interface CodexUsage {
   error: string | null;
 }
 
+export interface ModelQuota {
+  modelId: string;
+  modelLabel: string;
+  remainingPercent: number | null;
+  resetAt: number | null;
+  resetDescription: string | null;
+  windowMinutes?: number | null;
+}
+
+export interface AntigravityUsage {
+  quotas: ModelQuota[];
+  accountLabel: string | null;
+  planType: string | null;
+  lastUpdated: number | null;
+  status: "connecting" | "available" | "unavailable" | "disabled";
+  errorCode: string | null;
+  error: string | null;
+}
+
 export interface RateLimitResetCredit {
   id: string;
   resetType: string;
@@ -72,6 +91,9 @@ export interface AppConfig {
   compactWidgetLocked: boolean;
   compactShowFiveHour: boolean;
   compactShowWeekly: boolean;
+  antigravityEnabled: boolean;
+  compactShowAntigravity: boolean;
+  petQuotaSource: "codex" | "antigravity";
   compactPosition: WindowPosition | null;
   petEnabled: boolean;
   petImage: string | null;

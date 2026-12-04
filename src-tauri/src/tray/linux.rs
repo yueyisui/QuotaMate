@@ -10,7 +10,9 @@ use tauri::{
 };
 use tokio::sync::{Mutex, MutexGuard};
 
-use crate::{app_state::AppState, codex::usage::CodexUsage, config::AppConfig};
+use crate::{
+    antigravity::AntigravityUsage, app_state::AppState, codex::usage::CodexUsage, config::AppConfig,
+};
 
 struct DisplayUpdates {
     generation: AtomicU64,
@@ -58,9 +60,10 @@ pub(super) fn refresh_usage(app: &AppHandle) {
         // Read after entering the same commit section as display selection.
         // An older quota/menu refresh must not restore a previous panel label.
         let usage = state.usage.read().await.clone();
+        let antigravity = state.antigravity_usage.read().await.clone();
         let config = state.config.read().await.clone();
         if let Some(tray) = app.tray_by_id("main-tray") {
-            update_usage(&app, &tray, &usage, &config);
+            update_usage(&app, &tray, &usage, &antigravity, &config);
         }
     });
 }
@@ -77,8 +80,20 @@ pub(super) fn add_usage_menu(app: &App, menu: &Menu<tauri::Wry>) -> tauri::Resul
     Ok(())
 }
 
-fn update_usage(app: &AppHandle, tray: &TrayIcon, usage: &CodexUsage, config: &AppConfig) {
-    let summary = usage_summary(usage, config);
+fn update_usage(
+    app: &AppHandle,
+    tray: &TrayIcon,
+    usage: &CodexUsage,
+    antigravity: &AntigravityUsage,
+    config: &AppConfig,
+) {
+    let mut summary = usage_summary(usage, config);
+    if config.antigravity_enabled && config.compact_show_antigravity {
+        summary = format!(
+            "C {summary} | G {}",
+            super::gemini_value(antigravity, config.uses_chinese())
+        );
+    }
     // An empty string explicitly clears a previous AppIndicator label when
     // switching to a pet or hidden mode. The icon/menu remain available.
     let title = if config.compact_widget_enabled {
@@ -88,7 +103,13 @@ fn update_usage(app: &AppHandle, tray: &TrayIcon, usage: &CodexUsage, config: &A
     };
     let _ = tray.set_title(Some(title));
     if let Some(menu) = app.try_state::<UsageMenu>() {
-        let _ = menu.0.set_text(format!("Codex · {summary}"));
+        let _ = menu.0.set_text(
+            if config.antigravity_enabled && config.compact_show_antigravity {
+                summary
+            } else {
+                format!("Codex · {summary}")
+            },
+        );
     }
 }
 

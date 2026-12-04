@@ -1,7 +1,7 @@
 <div align="center">
   <img src="src-tauri/icons/icon.png" width="96" alt="QuotaMate 图标" />
   <h1>QuotaMate</h1>
-  <p><strong>把 Codex 额度放进菜单栏、系统托盘和桌面宠物</strong></p>
+  <p><strong>把 Codex 与 Antigravity 额度放进菜单栏、系统托盘和桌面宠物</strong></p>
   <p><a href="README.md">简体中文</a> · <a href="README_EN.md">English</a></p>
   <p>
     <img alt="Windows 10 / 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows" />
@@ -14,9 +14,9 @@
   <p><a href="https://github.com/yueyisui/QuotaMate/releases/latest"><strong>下载最新版本</strong></a> · <a href="#第一次使用">第一次使用</a> · <a href="#从源码构建">从源码构建</a></p>
 </div>
 
-QuotaMate 是一个轻量的 Codex 额度助手。它读取本机 Codex CLI 返回的 **5 小时额度、一周额度、重置时间和额度重置卡**，用简洁显示或桌面宠物持续呈现，不需要反复打开 Codex 查看用量。
+QuotaMate 是一个轻量的本地额度助手。它读取本机 Codex CLI 返回的 **5 小时额度、一周额度、重置时间和额度重置卡**，也能显示运行中的 **Antigravity 模型剩余额度和重置时间**，用简洁显示或桌面宠物持续呈现。
 
-应用复用 Codex 已有的登录状态，不要求粘贴 Token，不抓取网页，也不会把额度数据发送到 QuotaMate 自建服务器。
+应用复用本机 Codex 和 Antigravity 已有的登录状态，不要求粘贴 Token，不抓取网页，也不会把额度数据发送到 QuotaMate 自建服务器。
 
 > [!IMPORTANT]
 > QuotaMate 是社区开发的第三方工具，并非 OpenAI 官方产品。发布版支持 Windows x64、Apple Silicon Mac 和 Ubuntu x64。
@@ -28,9 +28,21 @@ QuotaMate 是一个轻量的 Codex 额度助手。它读取本机 Codex CLI 返�
 | 实时额度 | 按账号实际返回的窗口显示剩余额度、重置倒计时和准确时间；没有 5 小时窗口时自动适配 |
 | 两种常驻方式 | macOS 菜单栏 / Ubuntu 顶栏 / Windows 简洁浮窗，或跨平台桌面宠物 |
 | 自定义宠物 | 导入透明 PNG、WebP 或动态 GIF，保留本地历史记录 |
-| 本地优先 | 直接连接本机 Codex App Server，不经过额外额度服务 |
+| 双来源额度 | Codex 与 Antigravity 独立刷新；一方不可用不影响另一方 |
+| 本地优先 | 直接连接本机 Codex App Server 和 Antigravity 本地语言服务 |
 | 计划任务 | 在指定本地时间运行一次最小化、只读的 Codex 会话 |
 | 桌面体验 | 中英文界面、多显示器、位置记忆、透明度与开机启动 |
+
+## Antigravity 额度
+
+- 在同一台电脑上打开 Antigravity，并完成登录；QuotaMate 自动发现它的本地语言服务。
+- 主界面分别展示 Codex 与 Gemini 的 5 小时、一周额度和重置时间；账号、等级及其他模型数据收在可点击展开的“详细信息”中。
+- 简洁模式用 `C`、`G` 两行短标签同时显示两方实际返回的 `5h`、`W`，只有一周额度时省略 `5h`，不按会员价格推断额度窗口。
+- 设置中可关闭 Antigravity 监控、隐藏简洁模式中的 Gemini，或将桌宠能量来源切换为 Antigravity · Gemini。默认桌宠仍跟随 Codex。
+- 查询只读取额度状态，不发起模型对话。未运行、连接失败和未知百分比分开提示；关闭监控后清空旧数据。
+- Antigravity 的本地接口属于内部实现，版本更新可能需要适配；未返回的百分比或周期不会推算为 0%、100% 或固定的一周额度。
+
+这里展示的是 Antigravity 中的模型额度，与 Gemini 网页聊天和 Gemini API 的用量分开。
 
 ## 简洁模式
 
@@ -56,13 +68,15 @@ QuotaMate 是一个轻量的 Codex 额度助手。它读取本机 Codex CLI 返�
 
 ### Windows：桌面简洁浮窗
 
-- 使用无边框浮窗，宽度会随显示项目自动调整。
-- 单击展开详情，鼠标移开后收起；支持拖动、锁定位置和置顶。
+- 使用无边框浮窗，常驻只显示来源缩写、额度周期和百分比。
+- 单击展开详情，鼠标移开后收起；拖动正文或左侧拖动柄移动，支持锁定位置和置顶。
 - 右键可打开主界面、切换宠物模式或关闭浮窗。
 
 ## 桌面宠物
 
 宠物优先把 5 小时额度转成直观的能量状态；账号没有该窗口时，改用一周或其他已返回的额度。未返回任何窗口时显示“等待数据”，不会误报额度耗尽或无限额度。
+
+宠物下方的独立信息卡同时显示 Codex 与 Gemini，不受能量来源选择影响。常驻只保留 `C`、`G`、`5h`、`W` 和百分比；点击宠物打开完整信息。
 
 <p align="center">
   <img src="docs/images/pet-energy-demo.gif" width="800" alt="桌面宠物随 5 小时额度变化的动画" />
@@ -114,11 +128,11 @@ QuotaMate 是一个轻量的 Codex 额度助手。它读取本机 Codex CLI 返�
 
 ## 下载与安装
 
-前往 [GitHub Releases](https://github.com/yueyisui/QuotaMate/releases/latest) 下载与你的系统对应的文件。Windows、macOS 和 Ubuntu 统一使用同一个版本号，在同一个 Release 中提供安装包。
+前往 [GitHub Releases](https://github.com/yueyisui/QuotaMate/releases/latest) 下载与你的系统对应的文件。v0.2.0 先提供 Windows，macOS 和 Ubuntu 暂可下载 v0.1.6。
 
 | 平台 | 当前支持 | 推荐文件 | 安装方式 |
 | --- | --- | --- | --- |
-| Windows | Windows 10/11 x64 | [0.1.6 安装包](https://github.com/yueyisui/QuotaMate/releases/download/v0.1.6/QuotaMate_0.1.6_x64-setup.exe) | 运行安装程序；也可下载同版本免安装 EXE |
+| Windows | Windows 10/11 x64 | [0.2.0 安装包](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.0/QuotaMate_0.2.0_x64-setup.exe) | 运行安装程序，或下载同版本免安装 EXE |
 | macOS | macOS 10.15+，Apple Silicon | [0.1.6 DMG](https://github.com/yueyisui/QuotaMate/releases/download/v0.1.6/QuotaMate_0.1.6_aarch64.dmg) | 打开 DMG，将 QuotaMate 拖入“应用程序” |
 | Ubuntu | 22.04 / 24.04 LTS x64 | `QuotaMate_0.1.6_amd64.deb` / `.AppImage` | 推荐 `sudo apt install ./QuotaMate_0.1.6_amd64.deb`；见 [Ubuntu 说明](docs/ubuntu-first-run.md) |
 
@@ -164,11 +178,12 @@ QuotaMate 每 5 秒通过官方 Codex 检查一次本机当前账号。检测到
   <img src="docs/images/local-data-flow.svg" width="900" alt="QuotaMate 本地数据流示意图" />
 </p>
 
-QuotaMate 在本机查找 `codex`，启动官方 Codex App Server，并通过 Tauri 本地 IPC 把额度信息传给界面。
+QuotaMate 在本机查找 `codex`，启动官方 Codex App Server，并通过 Tauri 本地 IPC 把额度信息传给界面。开启 Antigravity 监控后，也会连接当前用户运行中的 Antigravity 语言服务。
 
 - 不要求输入、复制或导入访问令牌。
 - 不写入 Authorization Header、Cookie 或 Codex 对话内容。
 - 不把额度信息上传到 QuotaMate 自建服务器或其他第三方服务。
+- Antigravity 查询仅访问已识别进程的本机回环端口；临时本地 CSRF 会话值仅用于该请求，不记录或保存，不读取 Google OAuth 凭据文件。
 - 配置、自定义宠物图片和运行日志保存在本机；疑似认证信息会在日志中隐藏。
 - 计划任务使用临时会话、独立运行目录和只读沙箱。
 
@@ -246,6 +261,8 @@ GitHub Actions 从同一份源码构建 Windows x64、Apple Silicon macOS 和 Ub
 Ubuntu 22.04 和 24.04 还会在 Xvfb、Openbox 与 xcompmgr 下，对 Debian 和 AppImage 宠物窗口的合成画面做像素检查，覆盖宠物切换、连续动画、移动和透明区域清除。成功或失败的截图、结果与隔离日志保存在 `linux-visual-ubuntu-22` / `linux-visual-ubuntu-24` Artifacts 中；测试使用模拟 Codex，不读取真实账号。
 
 正式发布前，须在真实 Ubuntu 桌面合成器下验证透明背景、连续动画无残影、快速切换宠物、拖动、缩放、展开收起和关闭重开；涉及 NVIDIA 的修复还须在对应显卡环境验证。Xvfb 冒烟测试和进程未退出不能替代这些画面检查。验证同一份源码的候选包后，默认手动运行工作流并明确勾选 `publish`。也可在 main 推送中新增 `.github/release-requests/v版本-源码SHA前12位.json`，显式记录发布授权、固定源码提交及完整树、两种 Linux 包的 SHA-256 和各 32 项真实桌面验收结果；请求提交除该目录外须与固定源码完全一致，四处版本及发布说明须匹配，已有标签会被拒绝。旧请求或修改旧请求不能触发发布。两种入口均须所有平台检查通过后才发布。手动入口可为已有标签补齐缺少的平台安装包，已有安装包不会被替换；请求入口只创建新版本。`SHA256SUMS` 统一列出所有平台安装包的校验值。新版本发布后，会在 v0.1.4/v0.1.5 的原说明顶部标注 Ubuntu 宠物已知问题并指向最新版，保留原说明及安装包。
+
+经明确授权先发布 Windows 时，将匹配源码版本的附注标签以 `Publish Windows x64` 为标题推送。工作流会从该标签构建并验证 Windows 安装包和免安装版。之后可用全平台流程从同一标签补齐已验证的平台；应用源码有变动时请使用新版本号。
 
 ### 验证
 

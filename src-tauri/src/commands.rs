@@ -8,6 +8,7 @@ use tauri_plugin_autostart::ManagerExt;
 use uuid::Uuid;
 
 use crate::{
+    antigravity::{AntigravityControl, AntigravityUsage},
     app_state::{AppState, CodexControl, RuntimeStatus},
     codex::usage::CodexUsage,
     config::{self, AppConfig, PetImageRecord},
@@ -26,6 +27,13 @@ pub struct PetImageHistoryEntry {
 #[tauri::command]
 pub async fn get_usage(state: State<'_, Arc<AppState>>) -> Result<CodexUsage, String> {
     Ok(state.usage.read().await.clone())
+}
+
+#[tauri::command]
+pub async fn get_antigravity_usage(
+    state: State<'_, Arc<AppState>>,
+) -> Result<AntigravityUsage, String> {
+    Ok(state.antigravity_usage.read().await.clone())
 }
 
 #[tauri::command]
@@ -97,16 +105,15 @@ pub async fn save_config(
 
 #[tauri::command]
 pub async fn refresh_usage(state: State<'_, Arc<AppState>>) -> Result<(), String> {
-    let sender = state
-        .codex_control
-        .read()
-        .await
-        .clone()
-        .ok_or_else(|| "Codex worker is not ready yet".to_string())?;
-    sender
-        .send(CodexControl::Refresh)
-        .await
-        .map_err(|_| "Codex worker has stopped".to_string())
+    // Both workers are independent. A missing Codex CLI must not prevent a
+    // manual Antigravity refresh, or vice versa. Coalesce repeated clicks.
+    if let Some(sender) = state.codex_control.read().await.clone() {
+        let _ = sender.try_send(CodexControl::Refresh);
+    }
+    if let Some(sender) = state.antigravity_control.read().await.clone() {
+        let _ = sender.try_send(AntigravityControl::Refresh);
+    }
+    Ok(())
 }
 
 #[tauri::command]

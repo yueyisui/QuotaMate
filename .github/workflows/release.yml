@@ -1,4 +1,4 @@
-name: Build and release all platforms
+name: Build and release QuotaMate
 
 on:
   pull_request:
@@ -82,6 +82,15 @@ jobs:
               fi
             fi
           fi
+          # An explicitly annotated version tag can publish Windows first.
+          # The all-platform publication paths keep their existing checks.
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == "refs/tags/$TAG" ]] &&
+             [[ "$(git cat-file -t "$GITHUB_REF")" == tag ]] &&
+             [[ "$(git for-each-ref --format='%(contents:subject)' "$GITHUB_REF")" == "Publish Windows x64" ]]; then
+            SOURCE_SHA=$(git rev-parse "$GITHUB_REF^{commit}")
+            PUBLISH=true
+            PUBLISH_MODE=windows
+          fi
           echo "source_sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
@@ -90,6 +99,7 @@ jobs:
   build:
     name: Ubuntu 22.04 x64
     needs: prepare
+    if: needs.prepare.outputs.publish_mode != 'windows'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v5
@@ -238,6 +248,7 @@ jobs:
   macos:
     name: macOS Apple Silicon
     needs: prepare
+    if: needs.prepare.outputs.publish_mode != 'windows'
     runs-on: macos-15
     env:
       CARGO_TARGET_DIR: /private/tmp/quotamate-macos-target
@@ -280,9 +291,51 @@ jobs:
             artifacts/macos-arm64/*.txt
           if-no-files-found: error
 
+  release-windows:
+    name: Publish Windows x64 release
+    needs: [prepare, windows]
+    if: needs.prepare.outputs.publish_mode == 'windows'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+          path: artifacts/windows-x64/
+      - name: Publish the tagged Windows packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          NOTES="docs/releases/$TAG.md"
+          ASSETS=artifacts/windows-x64
+          test "$TAG" = "v$VERSION"
+          test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$SOURCE_SHA"
+          test -s "$NOTES"
+          (
+            cd "$ASSETS"
+            INSTALLER="QuotaMate_${VERSION}_x64-setup.exe"
+            PORTABLE="QuotaMate_${VERSION}_x64-portable.exe"
+            test -s "$INSTALLER"
+            test -s "$PORTABLE"
+            sha256sum -c SHA256SUMS-windows-x64.txt
+            sha256sum "$INSTALLER" "$PORTABLE" > SHA256SUMS
+          )
+          gh release create "$TAG" --verify-tag --latest --title "QuotaMate $TAG" --notes-file "$NOTES" \
+            "$ASSETS/QuotaMate_${VERSION}_x64-setup.exe" "$ASSETS/QuotaMate_${VERSION}_x64-portable.exe" \
+            "$ASSETS/SHA256SUMS" "$ASSETS/SHA256SUMS-windows-x64.txt"
+
   release:
     needs: [prepare, build, ubuntu-24, windows, macos]
-    if: needs.prepare.outputs.publish == 'true'
+    if: needs.prepare.outputs.publish == 'true' && needs.prepare.outputs.publish_mode != 'windows'
     runs-on: ubuntu-latest
     permissions:
       contents: write
