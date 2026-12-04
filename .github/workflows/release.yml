@@ -14,6 +14,7 @@ on:
       - 'scripts/**'
       - 'docs/releases/**'
       - '.github/release-requests/**'
+      - '.github/windows-release-requests/**'
       - '.github/workflows/release.yml'
   workflow_dispatch:
     inputs:
@@ -49,6 +50,7 @@ jobs:
         id: source
         env:
           PUBLISH_REQUESTED: ${{ inputs.publish }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
           TAG="v$VERSION"
@@ -82,12 +84,18 @@ jobs:
               fi
             fi
           fi
-          # An explicitly annotated version tag can publish Windows first.
-          # The all-platform publication paths keep their existing checks.
-          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == "refs/tags/$TAG" ]] &&
-             [[ "$(git cat-file -t "$GITHUB_REF")" == tag ]] &&
-             [[ "$(git for-each-ref --format='%(contents:subject)' "$GITHUB_REF")" == "Publish Windows x64" ]]; then
-            SOURCE_SHA=$(git rev-parse "$GITHUB_REF^{commit}")
+          # A newly added request can publish Windows from an already pinned
+          # tag. The all-platform publication paths keep their existing checks.
+          WINDOWS_REQUEST=".github/windows-release-requests/$TAG.txt"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main && "$PUSH_BEFORE" =~ ^[0-9a-f]{40}$ ]] &&
+             [[ "$PUSH_BEFORE" != 0000000000000000000000000000000000000000 ]] &&
+             [[ "$(git diff --name-only --diff-filter=A --no-renames "$PUSH_BEFORE" "$GITHUB_SHA" -- "$WINDOWS_REQUEST")" == "$WINDOWS_REQUEST" ]]; then
+            test "$PUBLISH_MODE" = none
+            SOURCE_SHA=$(git rev-parse "refs/tags/$TAG^{commit}")
+            test "$(tr -d '\r\n' < "$WINDOWS_REQUEST")" = "$SOURCE_SHA"
+            git merge-base --is-ancestor "$SOURCE_SHA" "$GITHUB_SHA"
+            git diff --exit-code "$SOURCE_SHA" "$GITHUB_SHA" -- . ':(exclude)README.md' \
+              ':(exclude).github/workflows/release.yml' ':(exclude).github/windows-release-requests/**'
             PUBLISH=true
             PUBLISH_MODE=windows
           fi
