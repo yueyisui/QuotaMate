@@ -45,6 +45,7 @@ def execute(options):
             config = home / '.config/com.quotamate.app/config.json'
             config.parent.mkdir(parents=True)
             config.write_text(json.dumps({'configVersion':5,'language':'en','petPreset':'car',
+                'antigravityEnabled':False,'compactShowAntigravity':False,
                 'petEnabled':True,'compactWidgetEnabled':False,'petScale':0.7,'opacity':0.65,
                 'petPosition':{'x':400,'y':300},'petAlwaysOnTop':True,'schedulerEnabled':False,
                 'launchAtStartup':False,'triggers':[]}))
@@ -91,7 +92,9 @@ def execute(options):
                     yield int(node[0]),str(node[1].get('label',''))
                     for child in node[2]:
                         yield from flatten(child)
-                identifier = next(i for i,title in flatten(menu.GetLayout(0,-1,['label'])[1]) if text in title)
+                def entry():
+                    return next((i for i,title in flatten(menu.GetLayout(0,-1,['label'])[1]) if text in title),None)
+                identifier = wait(entry,f'native tray item {text}',app)
                 menu.Event(dbus.Int32(identifier),'clicked',dbus.Int32(0),dbus.UInt32(0))
             def visible():
                 result = xdo('search','--onlyvisible','--pid',app.pid,'--name','^QuotaMate Pet$',check=False)
@@ -156,7 +159,7 @@ return {transitions:17};
             xdo('windowmove',pet,400,400)
             stable(anchor,(200,200),'scale stress native anchor')
             patch(petScale=1.5)
-            stable({'x':270,'y':195},(330,405),'scale 0.7 to 1.5 keeps bottom-right anchor')
+            stable({'x':270,'y':171},(330,429),'scale 0.7 to 1.5 keeps bottom-right anchor')
             patch(petScale=0.7)
             stable(anchor,(200,200),'scale 1.5 to 0.7 restores native and saved anchor')
             # Remain idle beyond the production two-second acknowledgement

@@ -1,6 +1,6 @@
 [package]
 name = "quotamate"
-version = "0.2.1"
+version = "0.2.2"
 description = "A local Codex and Antigravity quota monitor and Codex session scheduler"
 authors = ["QuotaMate contributors"]
 license = "MIT"

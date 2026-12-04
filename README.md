@@ -37,7 +37,7 @@ QuotaMate 是一个轻量的本地额度助手。它读取本机 Codex CLI 返�
 
 - 在同一台电脑上打开 Antigravity，并完成登录；QuotaMate 自动发现它的本地语言服务。
 - 主界面分别展示 Codex 与 Gemini 的 5 小时、一周额度和重置时间；账号、等级及其他模型数据收在可点击展开的“详细信息”中。
-- 简洁模式用 `C`、`G` 两行短标签同时显示两方实际返回的 `5h`、`W`，只有一周额度时省略 `5h`，不按会员价格推断额度窗口。
+- 简洁模式用 `C`、`G` 短标签显示两方实际返回的 `5h`、`W`；Ubuntu 顶栏以单行并列显示，只有一周额度时省略 `5h`，不按会员价格推断额度窗口。
 - 设置中可关闭 Antigravity 监控、隐藏简洁模式中的 Gemini，或将桌宠能量来源切换为 Antigravity · Gemini。默认桌宠仍跟随 Codex。
 - 查询只读取额度状态，不发起模型对话。未运行、连接失败和未知百分比分开提示；关闭监控后清空旧数据。
 - Antigravity 的本地接口属于内部实现，版本更新可能需要适配；未返回的百分比或周期不会推算为 0%、100% 或固定的一周额度。
@@ -63,7 +63,9 @@ QuotaMate 是一个轻量的本地额度助手。它读取本机 Codex CLI 返�
 
 ### Ubuntu：原生顶栏额度
 
-- 默认在右上角显示 **应用图标 + `5h 50% · W 63%`**，不创建简洁桌面浮窗。
+- 默认在右上角显示 **应用图标 + `C 5h 50% · W 63% | G 5h 80% · W 90%`**，不创建简洁桌面浮窗。
+- 点击图标，在「顶栏额度来源」中分别勾选 Codex、Gemini；设置中的来源选择同步更新，重启后保留。两项都关闭时仅保留图标。关闭 Antigravity 监控后，Gemini 选项不可用。
+- 额度时段选择同时适用于两方；缺少所选时段时回退到实际返回的时段，未知或不可用的 Gemini 额度显示 `—`。
 - 点击图标打开原生菜单；顶部额度行可打开详情，也可刷新、进入计划任务和设置、切换模式或退出。
 - 支持 Ubuntu AppIndicator；精简 GNOME 安装需要启用 Ubuntu AppIndicators 扩展。
 - 部分桌面不显示图标旁文字时，原生菜单顶部仍保留实时额度。见 [Ubuntu 首次使用](docs/ubuntu-first-run.md)。
@@ -130,13 +132,13 @@ QuotaMate 是一个轻量的本地额度助手。它读取本机 Codex CLI 返�
 
 ## 下载与安装
 
-前往 [GitHub Releases](https://github.com/yueyisui/QuotaMate/releases/latest) 下载与你的系统对应的文件。v0.2.1 提供 Windows 和 macOS 安装包；Ubuntu 仍可下载 [v0.1.6](https://github.com/yueyisui/QuotaMate/releases/tag/v0.1.6)。
+前往 [GitHub Releases](https://github.com/yueyisui/QuotaMate/releases/latest) 下载与你的系统对应的文件。v0.2.2 提供 Windows、macOS 和 Ubuntu 安装包，三个系统均支持 Codex 与 Antigravity · Gemini 额度。
 
 | 平台 | 当前支持 | 推荐文件 | 安装方式 |
 | --- | --- | --- | --- |
-| Windows | Windows 10/11 x64 | [0.2.1 安装包](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.1/QuotaMate_0.2.1_x64-setup.exe) | 运行安装程序，或下载同版本免安装 EXE |
-| macOS | macOS 10.15+，Apple Silicon | [0.2.1 DMG](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.1/QuotaMate_0.2.1_aarch64.dmg) | 打开 DMG，将 QuotaMate 拖入“应用程序” |
-| Ubuntu | 22.04 / 24.04 LTS x64 | `QuotaMate_0.1.6_amd64.deb` / `.AppImage` | 推荐 `sudo apt install ./QuotaMate_0.1.6_amd64.deb`；见 [Ubuntu 说明](docs/ubuntu-first-run.md) |
+| Windows | Windows 10/11 x64 | [0.2.2 安装包](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.2/QuotaMate_0.2.2_x64-setup.exe) | 运行安装程序，或下载同版本免安装 EXE |
+| macOS | macOS 10.15+，Apple Silicon | [0.2.2 DMG](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.2/QuotaMate_0.2.2_aarch64.dmg) | 打开 DMG，将 QuotaMate 拖入“应用程序” |
+| Ubuntu | 22.04 / 24.04 LTS x64 | [0.2.2 DEB](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.2/QuotaMate_0.2.2_amd64.deb) / [AppImage](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.2/QuotaMate_0.2.2_amd64.AppImage) | 推荐 `sudo apt install ./QuotaMate_0.2.2_amd64.deb`；见 [Ubuntu 说明](docs/ubuntu-first-run.md) |
 
 运行前请确保 Codex CLI 或包含 Codex CLI 的 Codex 桌面应用已经安装并登录。Windows 还需要 WebView2 Runtime（多数 Windows 10/11 设备已预装）；macOS 使用系统 WebKit。
 

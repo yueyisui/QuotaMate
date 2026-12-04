@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Exercise the packaged Linux app on a private D-Bus session with a fake Codex.
+"""Exercise the packaged Linux app on a private D-Bus session with fake providers.
 
 Run: xvfb-run -a /usr/bin/python3 scripts/linux_smoke.py /path/to/quotamate
+Gemini: add --gemini-only to test provider readouts, source menus and persistence.
 Requires python3-dbus, python3-gi, Xvfb, xdotool, Openbox and a C compiler.
-No real Codex account is used.
+No real provider account is used.
 """
 import datetime
 import argparse
@@ -12,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -47,6 +49,33 @@ for line in sys.stdin:
     else:
         result = {"userAgent": "quotamate-smoke"}
     print(json.dumps({"id": message["id"], "result": result}), flush=True)
+'''
+
+
+MOCK_AGY = r'''#!/bin/sh
+# AppRun sets Python paths for bundled programs. This mock uses system Python;
+# the official native agy executable does not depend on this test interpreter.
+unset PYTHONHOME PYTHONPATH
+exec /usr/bin/python3 - "$@" <<'QUOTAMATE_MOCK_AGY_PY'
+import json, os, pathlib, sys
+with open(os.environ["QUOTAMATE_SMOKE_AGY_RUNS"], "a") as runs:
+    runs.write(json.dumps({"args": sys.argv[1:], "cwd": os.getcwd(),
+                           "autoUpdate": os.environ.get("AGY_CLI_DISABLE_AUTO_UPDATE")}) + "\n")
+if sys.argv[1:] == ["--version"]:
+    print("Antigravity CLI 1.5.22")
+    sys.exit(0)
+if sys.argv[1:] != ["usage", "--json"]:
+    sys.exit(2)
+state = pathlib.Path(os.environ["QUOTAMATE_SMOKE_GEMINI_STATE"]).read_text().strip()
+if state == "unavailable":
+    sys.exit(3)
+buckets = [{"id": "gemini-weekly", "name": "Weekly", "window": "weekly", "remaining_fraction": 0.0}]
+if state != "weekly":
+    buckets.insert(0, {"id": "gemini-session", "name": "Session", "window": "5h",
+                       "remaining_fraction": None if state == "unknown" else 0.42})
+print(json.dumps({"status": "SUCCESS", "command": {"name": "usage", "data": {
+    "groups": [{"name": "Gemini Models", "buckets": buckets}]}}}))
+QUOTAMATE_MOCK_AGY_PY
 '''
 
 
@@ -94,6 +123,7 @@ def wait_for(check, description, process, timeout=35):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
+    parser.add_argument("--gemini-only", action="store_true", help="Test isolated Gemini/Codex quota sources and persistence without pet geometry cycles")
     parser.add_argument("--first-open-only", action="store_true", help="Diagnose a fresh tray-to-pet opening without later cycles")
     parser.add_argument("--menu-about-to-show", action="store_true", help="Send the tray host's AboutToShow lifecycle call before each menu event")
     parser.add_argument("--trace-native", action="store_true", help="Retain test-probe GTK map/configure diagnostics on success too")
@@ -118,7 +148,7 @@ def main():
     binary = str(options.binary.resolve())
     # Give the scheduler a full minute even if CI starts at a minute boundary.
     second = datetime.datetime.now().second
-    if second >= 50:
+    if second >= 50 and not options.gemini_only:
         time.sleep(61 - second)
     DBusGMainLoop(set_as_default=True)
     bus = dbus.SessionBus()
@@ -131,9 +161,34 @@ def main():
         mock = root / "codex"
         mock.write_text(MOCK_CODEX)
         mock.chmod(0o755)
+        gemini_state = root / "gemini-state"
+        gemini_state.write_text("available")
+        agy_runs = root / "agy-runs"
+        # Restrict discovery to this test's helpers. In particular, a running
+        # host Antigravity language server must never supply a real reading.
+        helper_bin = root / "helpers"
+        if options.gemini_only:
+            helper_bin.mkdir()
+            # AppImage's official AppRun/GTK hooks use these utilities before
+            # starting QuotaMate; keep their launch path working as well.
+            for program in ("id", "openbox", "bash", "dirname", "readlink", "realpath",
+                            "dbus-send", "tail", "cut", "gsettings"):
+                installed = shutil.which(program)
+                if installed is None:
+                    raise RuntimeError(f"Required smoke-test program is missing: {program}")
+                (helper_bin / program).symlink_to(installed)
+            ps = helper_bin / "ps"
+            ps.write_text("#!/bin/sh\nexit 0\n")
+            ps.chmod(0o755)
+            agy = root / ".local/bin/agy"
+            agy.parent.mkdir(parents=True)
+            agy.write_text(MOCK_AGY)
+            agy.chmod(0o755)
         config_path = root / ".config/com.quotamate.app/config.json"
         config_path.parent.mkdir(parents=True)
-        config_path.write_text(json.dumps({"language": "en", "petPreset": "car", "petScale": 0.7, "antigravityEnabled": False, "triggers": [{
+        config_path.write_text(json.dumps({"language": "en", "petPreset": "car", "petScale": 0.7,
+            "antigravityEnabled": options.gemini_only, "compactShowCodex": True, "compactShowAntigravity": True,
+            "triggers": [] if options.gemini_only else [{
             "id": "smoke", "enabled": True, "time": datetime.datetime.now().strftime("%H:%M"),
             "label": "Smoke", "lastRun": None, "lastRunDate": None, "lastStatus": None, "lastResult": None,
         }]}))
@@ -142,12 +197,15 @@ def main():
                "XDG_DATA_HOME": str(root / "data"), "XDG_CACHE_HOME": str(root / "cache"),
                "CODEX_HOME": str(root / "codex-home"), "CODEX_CLI_PATH": str(mock),
                "QUOTAMATE_SMOKE_RUNS": str(root / "runs"), "QUOTAMATE_SMOKE_WEEKLY": str(root / "weekly"),
+               "QUOTAMATE_SMOKE_GEMINI_STATE": str(gemini_state), "QUOTAMATE_SMOKE_AGY_RUNS": str(agy_runs),
                "QUOTAMATE_TEST_LAYOUT_PATH": str(layout_path),
                # Xvfb has no GPU/DRI display. Use its software rendering path;
                # this is a test environment setting, independent of real GPUs.
                "WEBKIT_DISABLE_DMABUF_RENDERER": "1",
                "NO_AT_BRIDGE": "1",
                "LD_PRELOAD": str(probe), "LIBGL_ALWAYS_SOFTWARE": "1"}
+        if options.gemini_only:
+            env["PATH"] = str(helper_bin)
         suppress_marker = root / "suppress-configure-handlers"
         if options.suppress_pet_configure_handlers:
             env["QUOTAMATE_TEST_SUPPRESS_CONFIGURE_MARKER"] = str(suppress_marker)
@@ -161,16 +219,20 @@ def main():
                 item = bus.get_object(*watcher.item)
                 properties = dbus.Interface(item, "org.freedesktop.DBus.Properties")
                 label = lambda: str(properties.Get("org.kde.StatusNotifierItem", "XAyatanaLabel"))
-                wait_for(lambda: label() == "5h 80% · W 65%", "live quota in panel label", app)
+                initial_label = "C 5h 80% · W 65% | G 5h 42% · W 0%" if options.gemini_only else "5h 80% · W 65%"
+                wait_for(lambda: label() == initial_label, "live quota in panel label", app)
                 menu_path = properties.Get("org.kde.StatusNotifierItem", "Menu")
                 menu = dbus.Interface(bus.get_object(watcher.item[0], menu_path), "com.canonical.dbusmenu")
 
-                def entries():
+                def menu_items():
                     def flatten(node):
-                        yield int(node[0]), str(node[1].get("label", ""))
+                        yield int(node[0]), node[1]
                         for child in node[2]:
                             yield from flatten(child)
-                    return list(flatten(menu.GetLayout(0, -1, ["label"])[1]))
+                    return list(flatten(menu.GetLayout(0, -1, ["label", "enabled", "toggle-state"])[1]))
+
+                def entries():
+                    return [(identifier, str(properties.get("label", ""))) for identifier, properties in menu_items()]
 
                 def click(text):
                     if options.menu_about_to_show:
@@ -222,6 +284,150 @@ def main():
                         return time.monotonic() - stable_since >= 0.5
 
                     return check
+
+                if options.gemini_only:
+                    def source_item(source):
+                        return next(properties for _, properties in menu_items()
+                                    if str(properties.get("label", "")).startswith(f"Show {source}"))
+
+                    def sources_match(codex, gemini, expected_label, quota_row, monitoring=True):
+                        current = json.loads(config_path.read_text())
+                        codex_item, gemini_item = source_item("Codex"), source_item("Gemini")
+                        return (current["compactShowCodex"] == codex
+                                and current["compactShowAntigravity"] == gemini
+                                and bool(codex_item.get("toggle-state", 0)) == codex
+                                and bool(gemini_item.get("toggle-state", 0)) == gemini
+                                and bool(gemini_item.get("enabled", True)) == monitoring
+                                and label() == expected_label
+                                and any(title == quota_row for _, title in entries()))
+
+                    def settled_sources(*args):
+                        stable_since = None
+
+                        def check():
+                            nonlocal stable_since
+                            if not sources_match(*args):
+                                stable_since = None
+                                return False
+                            stable_since = stable_since or time.monotonic()
+                            return time.monotonic() - stable_since >= 0.5
+
+                        return check
+
+                    def restart(config_updates=None):
+                        nonlocal app, properties, menu
+                        click("Exit")
+                        assert app.wait(timeout=15) == 0
+                        if config_updates:
+                            current = json.loads(config_path.read_text())
+                            current.update(config_updates)
+                            config_path.write_text(json.dumps(current))
+                        calls_before_start = agy_runs.read_text()
+                        watcher.item = None
+                        app = subprocess.Popen([binary, "--minimized"], env=env, stdout=log,
+                                               stderr=log, start_new_session=True)
+                        wait_for(lambda: watcher.item, "indicator registers after restart", app)
+                        properties = dbus.Interface(bus.get_object(*watcher.item), "org.freedesktop.DBus.Properties")
+                        menu_path = properties.Get("org.kde.StatusNotifierItem", "Menu")
+                        menu = dbus.Interface(bus.get_object(watcher.item[0], menu_path), "com.canonical.dbusmenu")
+                        return calls_before_start
+
+                    codex = "5h 80% · W 65%"
+                    gemini = "5h 42% · W 0%"
+                    dual = f"C {codex} | G {gemini}"
+                    wait_for(lambda: any(title == "Top bar sources" for _, title in entries()),
+                             "native source submenu uses the localized top bar label", app)
+                    wait_for(lambda: sources_match(True, True, dual, dual),
+                             "dual quota, measured zero, source checkmarks and native quota row", app)
+                    click("Show Codex")
+                    wait_for(lambda: sources_match(False, True, gemini, f"Gemini · {gemini}"),
+                             "Gemini-only readout persists the Codex source toggle", app)
+                    click("Show Gemini")
+                    wait_for(lambda: sources_match(False, False, "", "View quota"),
+                             "hiding both sources retains an actionable quota menu", app)
+                    restart()
+                    wait_for(lambda: sources_match(False, False, "", "View quota"),
+                             "both hidden source preferences survive an app restart", app)
+                    click("Show Codex")
+                    wait_for(lambda: sources_match(True, False, codex, f"Codex · {codex}"),
+                             "Codex-only readout restores its source checkmark", app)
+                    click("Show Gemini")
+                    wait_for(lambda: sources_match(True, True, dual, dual), "both quota sources can be restored", app)
+                    source_ids = {source: next(identifier for identifier, title in entries() if title == f"Show {source}")
+                                  for source in ("Codex", "Gemini")}
+                    for burst in range(2):
+                        # Cache IDs first so these native activation events have
+                        # no intervening state query or artificial delay. Odd
+                        # Codex/even Gemini parity must keep every toggle.
+                        for source in ("Codex", "Gemini", "Codex", "Gemini", "Codex"):
+                            menu.Event(dbus.Int32(source_ids[source]), "clicked", dbus.Int32(0), dbus.UInt32(0))
+                        show_codex = burst == 1
+                        expected = dual if show_codex else gemini
+                        quota_row = dual if show_codex else f"Gemini · {gemini}"
+                        wait_for(settled_sources(show_codex, True, expected, quota_row),
+                                 f"rapid source activation burst {burst + 1} keeps config/checkmarks/panel consistent", app)
+                    restart({"compactShowFiveHour": True, "compactShowWeekly": False})
+                    codex, gemini = "5h 80%", "5h 42%"
+                    dual = f"C {codex} | G {gemini}"
+                    wait_for(lambda: sources_match(True, True, dual, dual),
+                             "5h selection applies to both provider readouts", app)
+                    gemini_state.write_text("weekly")
+                    click("Refresh usage")
+                    wait_for(lambda: label() == f"C {codex} | G W 0%",
+                             "5h preference falls back to reported Gemini weekly quota and preserves zero", app)
+                    gemini_state.write_text("unknown")
+                    click("Refresh usage")
+                    wait_for(lambda: label() == f"C {codex} | G 5h —",
+                             "unknown Gemini quota remains distinct from measured zero", app)
+                    # The production CLI fallback also checks fixed system
+                    # locations outside PATH. Do not invoke a real CLI there.
+                    system_agy = [path for path in (Path("/usr/local/bin/agy"), Path("/opt/homebrew/bin/agy"))
+                                  if path.exists()]
+                    if system_agy:
+                        print("SKIP: unavailable CLI fallback (system agy is installed)", flush=True)
+                    else:
+                        gemini_state.write_text("unavailable")
+                        click("Refresh usage")
+                        wait_for(lambda: label() == f"C {codex} | G —",
+                                 "unavailable Gemini clears its stale quota without blocking Codex", app)
+                    gemini_state.write_text("available")
+                    click("Refresh usage")
+                    wait_for(lambda: label() == dual, "Gemini recovers on explicit refresh", app)
+                    click("Show Codex")
+                    wait_for(lambda: sources_match(False, True, gemini, f"Gemini · {gemini}"),
+                             "Gemini-only selection before restart", app)
+                    restart()
+                    wait_for(lambda: sources_match(False, True, gemini, f"Gemini · {gemini}"),
+                             "source preferences survive an app restart", app)
+                    click("Hidden")
+                    wait_for(lambda: label() == "" and not json.loads(config_path.read_text())["compactWidgetEnabled"],
+                             "hidden display mode clears the Gemini panel label", app)
+                    click("Top bar quota")
+                    wait_for(lambda: sources_match(False, True, gemini, f"Gemini · {gemini}"),
+                             "restoring top bar mode preserves the Gemini-only selection", app)
+                    # Monitoring is configured in the main window. Change its
+                    # persisted setting while the app is stopped, then exercise
+                    # the native menu's disabled state on the next launch.
+                    calls_before_disable = restart({"antigravityEnabled": False})
+                    wait_for(lambda: sources_match(False, True, "", "View quota", monitoring=False),
+                             "disabled monitoring keeps the Gemini preference but disables its source item", app)
+                    assert "monitoring is off" in str(source_item("Gemini")["label"])
+                    click("Show Gemini")
+                    click("Refresh usage")
+                    stable_since = time.monotonic()
+                    wait_for(lambda: sources_match(False, True, "", "View quota", monitoring=False)
+                             and time.monotonic() - stable_since >= 2.5,
+                             "disabled source ignores native activation and refresh without changing preferences", app)
+                    assert agy_runs.read_text() == calls_before_disable, "Disabled monitoring must not execute agy"
+                    for invocation in map(json.loads, agy_runs.read_text().splitlines()):
+                        assert invocation["args"] in (["--version"], ["usage", "--json"])
+                        assert invocation["cwd"] == directory
+                        assert invocation["autoUpdate"] == "true"
+                    print("PASS: Gemini probes use only read-only CLI commands in isolated HOME with auto-update disabled", flush=True)
+                    click("Exit")
+                    assert app.wait(timeout=15) == 0
+                    print("PASS: Gemini source smoke and clean native-menu exit", flush=True)
+                    return
 
                 wait_for(lambda: any("5h 80% · W 65%" in title for _, title in entries()), "live quota in native menu", app)
                 if options.first_open_only:
@@ -296,19 +502,45 @@ def main():
                         suppress_marker.touch()
                     # Real XTest pointer input exercises IPC, native resizing and
                     # the transparent WebKit window, beyond merely mapping it.
+                    collapsed = geometry(pet)
+                    expanded_anchor = (collapsed["X"] + collapsed["WIDTH"] - 310,
+                                       collapsed["Y"] + collapsed["HEIGHT"] - 390)
+
+                    def enter_expanded_surface():
+                        # Force a real leave/enter after placement, so a queued
+                        # native resize leave cannot follow an earlier enter.
+                        xdo("mousemove", 0, 0, "sleep", "0.02", "mousemove", "--window", pet, 155, 195)
+
+                    def expanded_placement_ready():
+                        size = geometry(pet)
+                        return ((size["X"], size["Y"]) == expanded_anchor
+                                and layout_matches(pet, (310, 390)))
+
                     def expand():
                         size = geometry(pet)
-                        if size["WIDTH"] == 310:
+                        if expanded_placement_ready():
+                            enter_expanded_surface()
                             return True
-                        xdo("mousemove", "--window", pet, size["WIDTH"] // 2, size["HEIGHT"] // 2, "click", 1)
-                        time.sleep(1)
-                        return geometry(pet)["WIDTH"] == 310
+                        xdo("mousemove", "--window", pet, size["WIDTH"] // 2, size["HEIGHT"] // 2,
+                            "click", 1, "mousemove", "--window", pet, 155, 195)
+                        # Expanding changes the native anchor and can put the
+                        # stationary click outside the new surface. Follow the
+                        # actual resize AND anchor move before its pointer-leave
+                        # timer expires. Width alone precedes final placement.
+                        deadline = time.monotonic() + 0.5
+                        while time.monotonic() < deadline:
+                            if expanded_placement_ready():
+                                enter_expanded_surface()
+                                return True
+                            time.sleep(0.02)
+                        return False
                     wait_for(expand, "pet click expands native window", app)
                     wait_for(lambda: layout_matches(pet, (310, 390)),
                              "expanded native size matches GDK cache and GTK window/child allocation", app)
                     xdo("mousemove", "--window", pet, 155, 195)
                     time.sleep(0.2)
                     size = geometry(pet)
+                    assert (size["WIDTH"], size["HEIGHT"]) == (310, 390), "Expanded pet must stay open while the pointer is inside"
                     # An expansion anchored at the bottom right can cover
                     # (0, 0). Pick a screen corner outside the actual window.
                     corner = (0, 0)
@@ -397,7 +629,8 @@ def main():
                 print(f"Window manager diagnostic: pid={wm.pid} returncode={wm.poll()}", file=sys.stderr)
                 try:
                     config = json.loads(config_path.read_text())
-                    fields = ("petEnabled", "compactWidgetEnabled", "petPreset", "petScale", "petPosition", "petAlwaysOnTop")
+                    fields = ("petEnabled", "compactWidgetEnabled", "compactShowCodex", "compactShowAntigravity",
+                              "antigravityEnabled", "petPreset", "petScale", "petPosition", "petAlwaysOnTop")
                     print("Fake configuration diagnostic: " + json.dumps({key: config.get(key) for key in fields}), file=sys.stderr)
                 except (OSError, json.JSONDecodeError) as diagnostic_error:
                     print(f"Configuration diagnostic failed: {diagnostic_error}", file=sys.stderr)

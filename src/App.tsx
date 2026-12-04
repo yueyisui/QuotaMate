@@ -267,7 +267,7 @@ function SettingsPage() {
         <div className="setting-row">
           <span>
             <strong>{t("compactSources")}</strong>
-            <small>{IS_MACOS && !showCodex && !showGemini ? t("menuBarIconOnly") : t("compactSourcesDesc")}</small>
+            <small>{(IS_MACOS || IS_LINUX) && !showCodex && !showGemini ? t("menuBarIconOnly") : t("compactSourcesDesc")}</small>
           </span>
           <div className="segmented-control" role="group" aria-label={t("compactSources")}>
             <button
@@ -508,6 +508,7 @@ function DesktopPet() {
   const { usage, antigravityUsage, config, refresh } = useAppData();
   const [expanded, setExpanded] = useState(false);
   const [image, setImage] = useState<string | null>(null);
+  const surface = useRef<HTMLDivElement>(null);
   const collapseTimer = useRef<number | null>(null);
   const cancelPendingCollapse = () => {
     if (collapseTimer.current !== null) window.clearTimeout(collapseTimer.current);
@@ -526,6 +527,9 @@ function DesktopPet() {
     if (!expanded) return;
     const collapse = () => {
       collapseTimer.current = null;
+      // WebKitGTK can synthesize leave on pointer-capture release while the
+      // expanded surface is still moving beneath the stationary pointer.
+      if (IS_LINUX && surface.current?.matches(":hover")) return;
       setExpanded(false);
       void backend.setPetExpanded(false);
     };
@@ -542,7 +546,7 @@ function DesktopPet() {
   const usesCustomImage = config.petPreset === "custom" && image;
   const avatar = usesCustomImage ? <span className="custom-pet-stage" style={{ backgroundImage: `url("${image}")` }} /> : <PetAvatar preset={preset} energy={energy} language={config.language} />;
   return (
-    <div className={`pet-window pet-window--${state.key} ${IS_LINUX ? "pet-window--linux" : ""} ${expanded ? "pet-window--expanded" : ""}`} style={{ opacity: config.opacity, "--pet-energy": state.color, "--pet-scale": config.petScale } as React.CSSProperties} {...(!expanded ? gesture.surfaceProps : {})} onMouseEnter={cancelPendingCollapse} onMouseLeave={collapseExpanded} onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); void backend.showFloatingContextMenu("pet"); }}>
+    <div ref={surface} className={`pet-window pet-window--${state.key} ${IS_LINUX ? "pet-window--linux" : ""} ${expanded ? "pet-window--expanded" : ""}`} style={{ opacity: config.opacity, "--pet-energy": state.color, "--pet-scale": config.petScale } as React.CSSProperties} {...(!expanded ? gesture.surfaceProps : {})} onMouseEnter={cancelPendingCollapse} onMouseLeave={collapseExpanded} onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); void backend.showFloatingContextMenu("pet"); }}>
       {!expanded ? <>
         <div className="pet-toolbar"><button className={`drag-grip ${gesture.dragError ? "drag-grip--error" : ""}`} {...gesture.dragHandleProps} title={t(gesture.dragError ? "dragFailed" : "compactDrag")} aria-label={t("compactDrag")}>⠿</button><button data-no-window-gesture title={t("close")} onClick={() => void backend.disableDisplay("pet")}>×</button></div>
         <button className={`pet-character ${usesCustomImage ? "pet-character--custom" : ""}`} aria-label={t("usageOverview")} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleExpanded(); } }}>{avatar}</button>

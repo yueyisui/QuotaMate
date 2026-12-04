@@ -197,12 +197,12 @@ const sample = () => {
   const svg = document.querySelector('.pet-character .pet-svg');
   const custom = document.querySelector('.custom-pet-stage');
   const style = root && getComputedStyle(root);
-  const quotas = {weekly:document.querySelector('.pet-quota--weekly strong')?.textContent,
-    fiveHour:document.querySelector('.pet-quota--five strong')?.textContent};
+  const quotas = {weekly:document.querySelector('.quota-summary__row--codex [aria-label^="Codex W "] strong')?.textContent,
+    fiveHour:document.querySelector('.quota-summary__row--codex [aria-label^="Codex 5h "] strong')?.textContent};
   const presetMatches = expected.petPreset === 'custom'
     ? custom && getComputedStyle(custom).backgroundImage !== 'none'
     : svg && svg.classList.contains('pet-svg--' + expected.petPreset);
-  const target = {width:Math.max(200,Math.round(220*expected.petScale)),height:Math.max(200,Math.round(270*expected.petScale))};
+  const target = {width:Math.max(200,Math.round(220*expected.petScale)),height:Math.max(200,Math.round(286*expected.petScale))};
   return {ready: !!(root && character && presetMatches
       && Math.abs(Number(style.opacity)-expected.opacity)<0.00001
       && (style.visibility==='hidden')===hidden
@@ -436,7 +436,8 @@ def run(args):
             mock.chmod(0o755)
             config = home / ".config/com.quotamate.app/config.json"
             config.parent.mkdir(parents=True, exist_ok=True)
-            config.write_text(json.dumps({"configVersion": 5, "language": "en", "petPreset": "car", "antigravityEnabled": False,
+            config.write_text(json.dumps({"configVersion": 5, "language": "en", "petPreset": "car",
+                                         "antigravityEnabled": False, "compactShowAntigravity": False,
                                          "petEnabled": True, "compactWidgetEnabled": False,
                                          "petScale": 1, "opacity": 0.65, "petPosition": {"x": 400, "y": 300},
                                          "petAlwaysOnTop": True, "schedulerEnabled": False,
@@ -488,7 +489,9 @@ def run(args):
                     yield int(node[0]), str(node[1].get("label", ""))
                     for child in node[2]:
                         yield from flatten(child)
-                identifier = next(identifier for identifier, title in flatten(menu.GetLayout(0, -1, ["label"])[1]) if text in title)
+                def entry():
+                    return next((identifier for identifier, title in flatten(menu.GetLayout(0, -1, ["label"])[1]) if text in title), None)
+                identifier = wait(entry, f"native tray item {text}", app)
                 menu.Event(dbus.Int32(identifier), "clicked", dbus.Int32(0), dbus.UInt32(0))
 
             def pet_visible():
@@ -619,7 +622,7 @@ return {switches:18};
             anchor = {"x": 400, "y": 300}
             wait(stable_native_position(anchor), "initial native anchor for scale stress", app)
             commands.patch(petScale=1.5)
-            wait(stable_native_position({"x": 270, "y": 95}, (330, 405)), "scaled pet keeps the same bottom-right anchor", app)
+            wait(stable_native_position({"x": 270, "y": 71}, (330, 429)), "scaled pet keeps the same bottom-right anchor", app)
             commands.patch(petScale=0.7)
             wait(stable_native_position(anchor), "0.7→1.5→0.7 restores exact native position", app)
             check("scale roundtrip preserves exact native and saved position", {"pass": True, "anchor": anchor, "native": geometry(pet)})

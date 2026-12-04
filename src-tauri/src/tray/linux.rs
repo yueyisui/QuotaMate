@@ -62,8 +62,23 @@ pub(super) fn refresh_usage(app: &AppHandle) {
         let usage = state.usage.read().await.clone();
         let antigravity = state.antigravity_usage.read().await.clone();
         let config = state.config.read().await.clone();
-        if let Some(tray) = app.tray_by_id("main-tray") {
-            update_usage(&app, &tray, &usage, &antigravity, &config);
+        let ui_app = app.clone();
+        let (finished, ready) = tokio::sync::oneshot::channel();
+        if app
+            .run_on_main_thread(move || {
+                // TrayIcon's native handle uses Rc internally. Lookup, clone,
+                // mutation and drop must all stay on the GTK main thread.
+                if generation == DISPLAY_UPDATES.generation.load(Ordering::SeqCst)
+                    && let Some(tray) = ui_app.tray_by_id("main-tray")
+                {
+                    update_usage(&ui_app, &tray, &usage, &antigravity, &config);
+                }
+                let _ = finished.send(());
+            })
+            .is_ok()
+        {
+            // Keep the commit section until GTK has applied the snapshot.
+            let _ = ready.await;
         }
     });
 }

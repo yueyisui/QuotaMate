@@ -36,6 +36,10 @@ async fn output(program: &str, arguments: &[&str]) -> Result<String, ()> {
 }
 
 fn antigravity_executable(path: &str) -> bool {
+    // /proc/<pid>/exe keeps pointing at the running image after an updater
+    // replaces it, but appends this suffix to its symlink target.
+    #[cfg(target_os = "linux")]
+    let path = path.strip_suffix(" (deleted)").unwrap_or(path);
     let path = path.replace('\\', "/").to_ascii_lowercase();
     let file = path.rsplit('/').next().unwrap_or("");
     let language_server = file == "language_server"
@@ -393,30 +397,33 @@ fn linux_ports(pid: u32) -> Vec<u16> {
             continue;
         };
         for row in contents.lines().skip(1) {
-            let parts: Vec<_> = row.split_whitespace().collect();
-            if parts.len() < 10 || parts[3] != "0A" || !inodes.contains(parts[9]) {
-                continue;
-            }
-            let Some((host, port)) = parts[1].split_once(':') else {
-                continue;
-            };
-            if !matches!(
-                host,
-                "0100007F"
-                    | "00000000"
-                    | "00000000000000000000000000000000"
-                    | "00000000000000000000000001000000"
-            ) {
-                continue;
-            }
-            if let Ok(port) = u16::from_str_radix(port, 16) {
-                if port > 0 {
-                    ports.push(port);
-                }
+            if let Some(port) = linux_listener_port(row, &inodes) {
+                ports.push(port);
             }
         }
     }
     ports
+}
+
+#[cfg(target_os = "linux")]
+fn linux_listener_port(row: &str, owned_inodes: &std::collections::HashSet<String>) -> Option<u16> {
+    let parts: Vec<_> = row.split_whitespace().collect();
+    // The network table belongs to the whole namespace. Only socket inodes
+    // present in this process's fd directory establish listener ownership.
+    if parts.len() < 10 || parts[3] != "0A" || !owned_inodes.contains(parts[9]) {
+        return None;
+    }
+    let (host, port) = parts[1].split_once(':')?;
+    if !matches!(
+        host,
+        "0100007F"
+            | "00000000"
+            | "00000000000000000000000000000000"
+            | "00000000000000000000000001000000"
+    ) {
+        return None;
+    }
+    u16::from_str_radix(port, 16).ok().filter(|port| *port > 0)
 }
 
 #[cfg(test)]
@@ -436,6 +443,67 @@ mod tests {
             "/tmp/antigravity-helper/language_server"
         ));
         assert!(!antigravity_executable("/tmp/antigravity/node"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn running_linux_image_remains_discoverable_after_an_update() {
+        for executable in [
+            "/usr/share/antigravity/resources/app/extensions/antigravity/bin/language_server",
+            "/usr/share/antigravity/resources/app/extensions/antigravity/bin/language_server_linux_x64",
+        ] {
+            assert!(antigravity_executable(executable));
+            assert!(antigravity_executable(&format!("{executable} (deleted)")));
+        }
+        assert!(!antigravity_executable(
+            "/tmp/language_server_linux_x64 (deleted)"
+        ));
+        assert!(!antigravity_executable(
+            "/usr/share/antigravity/bin/language_server (deleted).bak"
+        ));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn proc_listener_rows_require_an_owned_local_listening_socket() {
+        let inodes = std::collections::HashSet::from(["12345".to_owned()]);
+        let row = |host: &str, port: &str, state: &str, inode: &str| {
+            format!(
+                "0: {host}:{port} 00000000:0000 {state} 00000000:00000000 00:00000000 00000000 1000 0 {inode} 1"
+            )
+        };
+        for host in [
+            "0100007F",
+            "00000000",
+            "00000000000000000000000001000000",
+            "00000000000000000000000000000000",
+        ] {
+            assert_eq!(
+                linux_listener_port(&row(host, "3039", "0A", "12345"), &inodes),
+                Some(12345)
+            );
+        }
+        for invalid in [
+            row("0100007F", "3039", "0A", "54321"),
+            row("0100007F", "3039", "01", "12345"),
+            row("0101A8C0", "3039", "0A", "12345"),
+            row("0100007F", "0000", "0A", "12345"),
+            row("0100007F", "invalid", "0A", "12345"),
+            "not a network table row".into(),
+        ] {
+            assert_eq!(linux_listener_port(&invalid, &inodes), None);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn proc_discovery_finds_the_current_process_loopback_listener() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        assert!(linux_ports(std::process::id()).contains(&port));
+        assert!(linux_ports(u32::MAX).is_empty());
+        drop(listener);
+        assert!(!linux_ports(std::process::id()).contains(&port));
     }
 
     #[test]

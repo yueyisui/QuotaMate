@@ -37,7 +37,7 @@ It reuses your existing local Codex and Antigravity sign-ins. There is no token 
 
 - Open Antigravity on the same computer and sign in. QuotaMate discovers its local language server automatically.
 - The dashboard shows Codex and Gemini 5-hour/weekly quotas and reset times. Account, plan and other model data are kept in expandable Details.
-- Compact mode uses two short `C`/`G` rows with the reported `5h`/`W` percentages. Weekly-only accounts omit `5h`; plan prices never determine available windows.
+- Compact mode uses short `C`/`G` labels with the reported `5h`/`W` percentages; Ubuntu places both sources on one panel line. Weekly-only accounts omit `5h`; plan prices never determine available windows.
 - Settings let you disable Antigravity monitoring, hide Gemini in compact mode, or make pet energy follow Antigravity · Gemini. Pet energy follows Codex by default.
 - Queries only read quota status and do not send model prompts. Not running, connection failures, and unknown percentages remain distinct; disabling monitoring clears old data.
 - Antigravity's local interface is internal and may change with updates. Missing percentages and quota periods are never invented as 0%, 100%, or a fixed weekly allowance.
@@ -63,7 +63,9 @@ Compact mode keeps only the numbers that matter. Show `5h`, `W`, or both. It is 
 
 ### Ubuntu: native top-bar quota
 
-- Shows an app icon and **`5h 50% · W 63%`** in the panel by default, without a compact desktop window.
+- Shows an app icon and **`C 5h 50% · W 63% | G 5h 80% · W 90%`** in the panel by default, without a compact desktop window.
+- Select Codex and Gemini independently under **Top bar sources** in the indicator menu. Choices stay in sync with Settings and survive restarts; turning off both leaves the icon available. The Gemini item is disabled while Antigravity monitoring is off.
+- The selected quota periods apply to both providers, falling back to reported periods when needed. Unknown or unavailable Gemini quota shows `—`.
 - Click the indicator for a native menu with live usage, refresh, scheduler, settings, display modes, and Exit. Click the quota row to open full details.
 - GNOME requires AppIndicator support. Some desktops display only the icon; the menu still shows live quota.
 - See [Ubuntu first run](docs/ubuntu-first-run.md) for installation and extension setup.
@@ -128,13 +130,13 @@ The scheduler can start one minimal Codex session at multiple local times:
 
 ## Download and install
 
-Open [GitHub Releases](https://github.com/yueyisui/QuotaMate/releases/latest) and download the file for your system. v0.2.1 ships for Windows and macOS. Ubuntu packages remain available in [v0.1.6](https://github.com/yueyisui/QuotaMate/releases/tag/v0.1.6).
+Open [GitHub Releases](https://github.com/yueyisui/QuotaMate/releases/latest) and download the file for your system. v0.2.2 ships for Windows, macOS, and Ubuntu, with Codex and Antigravity · Gemini quota support on all three systems.
 
 | Platform | Current support | Recommended file | Installation |
 | --- | --- | --- | --- |
-| Windows | Windows 10/11 x64 | [0.2.1 installer](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.1/QuotaMate_0.2.1_x64-setup.exe) | Run the installer, or use the portable EXE from the same release |
-| macOS | macOS 10.15+, Apple Silicon | [0.2.1 DMG](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.1/QuotaMate_0.2.1_aarch64.dmg) | Open the DMG and drag QuotaMate into Applications |
-| Ubuntu | 22.04 / 24.04 LTS x64 | `QuotaMate_0.1.6_amd64.deb` / `.AppImage` | Prefer `sudo apt install ./QuotaMate_0.1.6_amd64.deb`; see [Ubuntu setup](docs/ubuntu-first-run.md) |
+| Windows | Windows 10/11 x64 | [0.2.2 installer](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.2/QuotaMate_0.2.2_x64-setup.exe) | Run the installer, or use the portable EXE from the same release |
+| macOS | macOS 10.15+, Apple Silicon | [0.2.2 DMG](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.2/QuotaMate_0.2.2_aarch64.dmg) | Open the DMG and drag QuotaMate into Applications |
+| Ubuntu | 22.04 / 24.04 LTS x64 | [0.2.2 DEB](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.2/QuotaMate_0.2.2_amd64.deb) / [AppImage](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.2/QuotaMate_0.2.2_amd64.AppImage) | Prefer `sudo apt install ./QuotaMate_0.2.2_amd64.deb`; see [Ubuntu setup](docs/ubuntu-first-run.md) |
 
 Before launching, make sure the Codex CLI—or a Codex desktop app that includes it—is installed and signed in. Windows also requires the WebView2 Runtime (already present on most Windows 10/11 systems); macOS uses the system WebKit.
 

@@ -21,11 +21,15 @@ mod linux;
 mod macos;
 #[cfg(target_os = "macos")]
 mod macos_menu;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod sources;
 
 pub struct TrayMenuState {
     open: MenuItem<tauri::Wry>,
     #[cfg(target_os = "macos")]
     display: macos_menu::DisplayMenus,
+    #[cfg(target_os = "linux")]
+    sources: sources::SourceMenu,
     #[cfg(not(target_os = "macos"))]
     display_header: MenuItem<tauri::Wry>,
     #[cfg(not(target_os = "macos"))]
@@ -44,7 +48,9 @@ pub struct TrayMenuState {
 pub fn create(app: &App, config: &AppConfig) -> tauri::Result<()> {
     let show_usage = MenuItem::with_id(app, "show_usage", "Open QuotaMate", true, None::<&str>)?;
     #[cfg(target_os = "macos")]
-    let display = macos_menu::DisplayMenus::new(app)?;
+    let display = macos_menu::DisplayMenus::new(app, config)?;
+    #[cfg(target_os = "linux")]
+    let sources = sources::SourceMenu::new(app, config)?;
     #[cfg(not(target_os = "macos"))]
     let display_header = MenuItem::with_id(
         app,
@@ -82,7 +88,7 @@ pub fn create(app: &App, config: &AppConfig) -> tauri::Result<()> {
             &settings,
             &separator_1,
             &display.modes,
-            &display.sources,
+            &display.sources.menu,
             &separator_2,
             &scheduler,
             &startup,
@@ -100,6 +106,8 @@ pub fn create(app: &App, config: &AppConfig) -> tauri::Result<()> {
             &show_compact,
             &show_pet,
             &hide_display,
+            #[cfg(target_os = "linux")]
+            &sources.menu,
             &separator_2,
             &startup,
             &refresh,
@@ -117,6 +125,8 @@ pub fn create(app: &App, config: &AppConfig) -> tauri::Result<()> {
         open: show_usage,
         #[cfg(target_os = "macos")]
         display,
+        #[cfg(target_os = "linux")]
+        sources,
         #[cfg(not(target_os = "macos"))]
         display_header,
         #[cfg(not(target_os = "macos"))]
@@ -190,9 +200,9 @@ pub fn create(app: &App, config: &AppConfig) -> tauri::Result<()> {
                     app.exit(0);
                 });
             }
-            #[cfg(target_os = "macos")]
-            id => macos_menu::handle_source_event(app, id),
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            id => sources::handle_source_event(app, id),
+            #[cfg(not(any(target_os = "linux", target_os = "macos")))]
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
@@ -223,6 +233,8 @@ pub fn sync_menu(app: &AppHandle, config: &AppConfig) {
     items.display.sync(config, chinese);
     #[cfg(not(target_os = "macos"))]
     sync_flat_display_menu(&items, config, chinese);
+    #[cfg(target_os = "linux")]
+    items.sources.sync(config, chinese);
 
     let marker = |active| if active { "●" } else { "○" };
     let labels = if chinese {
@@ -393,6 +405,14 @@ pub fn update_antigravity(app: &AppHandle, _usage: &AntigravityUsage, _config: &
 fn refresh_snapshots(app: &AppHandle) {
     #[cfg(target_os = "linux")]
     linux::refresh_usage(app);
+    // AppIndicator has no tooltip. Its label/menu refresh above owns the
+    // complete Linux update, including main-thread-only native tray handles.
+    #[cfg(not(target_os = "linux"))]
+    refresh_tooltip(app);
+}
+
+#[cfg(not(target_os = "linux"))]
+fn refresh_tooltip(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let Some(state) = app.try_state::<Arc<AppState>>() else {
@@ -401,10 +421,14 @@ fn refresh_snapshots(app: &AppHandle) {
         let usage = state.usage.read().await.clone();
         let antigravity = state.antigravity_usage.read().await.clone();
         let config = state.config.read().await.clone();
-        update_snapshot(&app, &usage, &antigravity, &config);
+        let ui_app = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            update_snapshot(&ui_app, &usage, &antigravity, &config);
+        });
     });
 }
 
+#[cfg(not(target_os = "linux"))]
 fn update_snapshot(
     app: &AppHandle,
     usage: &CodexUsage,

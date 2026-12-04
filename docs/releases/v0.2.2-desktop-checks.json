@@ -1,0 +1,476 @@
+{
+  "version": "0.2.2",
+  "date": "2026-12-04",
+  "environment": "Ubuntu 22.04.5 LTS; physical GNOME Shell/X11 desktop; WebKitGTK 2.50.4",
+  "scope": "The actual local Debian package and unmodified original AppImage were exercised sequentially on the physical desktop. Each run used a private D-Bus session, temporary configuration and fake Codex data, with Antigravity monitoring, scheduling and autostart disabled. No harness software-rendering flags, diagnostic CSS or extra preload were applied. Production renderer behavior, including the WebKitGTK transparent-frame compatibility path and any NVIDIA DMA-BUF fallback, was retained. The harness restored the pointer and removed only its own windows and process group after each run.",
+  "packages": {
+    "deb": {
+      "file": "QuotaMate_0.2.2_amd64.deb",
+      "localPackageSha256": "68613854be7600d62930bacd86ccacc723707d77a4c4e4e59e19094cf33f25e1",
+      "testedExecutableOrImageSha256": "64f0a0e360119088207be3a9086264e7e47f29e78957bc5ee512fe3d8c8626db",
+      "reportSha256": "c3dfb370118dd7d2a8afdf6c124e4bd23876d4576440fd4d302b943acaf67a44",
+      "timestamp": "2026-12-04T13:18:22.252236+00:00",
+      "passed": 32,
+      "total": 32,
+      "physicalDesktop": true,
+      "nativeWindowOwnershipVerified": true,
+      "inheritedRenderingOverrides": {
+        "WEBKIT_DISABLE_DMABUF_RENDERER": null,
+        "WEBKIT_DISABLE_COMPOSITING_MODE": null,
+        "LIBGL_ALWAYS_SOFTWARE": null,
+        "QUOTAMATE_VISUAL_FORCE_REDRAW": null,
+        "QUOTAMATE_VISUAL_EXTRA_PRELOAD": null,
+        "QUOTAMATE_VISUAL_HARDWARE_POLICY": null
+      },
+      "checks": [
+        {
+          "name": "visible pet produces non-background pixels",
+          "passed": true
+        },
+        {
+          "name": "car is unchanged after switching through other pets",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "switching pets leaves no pixels when content is hidden",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "built-in CSS animation continues changing visible pixels",
+          "passed": true,
+          "distinctFrames": 7,
+          "maxChangedPixels": 6729
+        },
+        {
+          "name": "animation leaves no pixels when content is hidden",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "moving the animated pet leaves no residual pixels",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=0.7, opacity=0.35",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=0.7, opacity=0.35",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=0.7, opacity=0.65",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=0.7, opacity=0.65",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=0.7, opacity=1",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=0.7, opacity=1",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=1, opacity=0.35",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=1, opacity=0.35",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=1, opacity=0.65",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=1, opacity=0.65",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=1, opacity=1",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=1, opacity=1",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=1.5, opacity=0.35",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=1.5, opacity=0.35",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=1.5, opacity=0.65",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=1.5, opacity=0.65",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=1.5, opacity=1",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=1.5, opacity=1",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "18 rapid preset changes preserve the final car pixels",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "rapid preset changes leave no residual pixels",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "scale roundtrip preserves exact native and saved position",
+          "passed": true
+        },
+        {
+          "name": "rapid expand/collapse preserves exact native and saved position",
+          "passed": true
+        },
+        {
+          "name": "preset changes followed by immediate hide/reopen preserve position",
+          "passed": true,
+          "reopens": 3
+        },
+        {
+          "name": "custom transparent GIF continues animating",
+          "passed": true,
+          "distinctFrames": 5,
+          "maxChangedPixels": 4438
+        },
+        {
+          "name": "custom transparent GIF leaves no residual pixels",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "app remains alive after visual stress",
+          "passed": true
+        }
+      ]
+    },
+    "appimage": {
+      "file": "QuotaMate_0.2.2_amd64.AppImage",
+      "localPackageSha256": "c2df2b5b7a0f9c48497649db87c52bf344e4a71098bbb59e3ae1a35e9059fca7",
+      "testedExecutableOrImageSha256": "c2df2b5b7a0f9c48497649db87c52bf344e4a71098bbb59e3ae1a35e9059fca7",
+      "reportSha256": "4aa9f3ffd7608660788a20e33f07893e7e62ac74cea3ece088495b26862e7f63",
+      "timestamp": "2026-12-04T13:20:10.247704+00:00",
+      "passed": 32,
+      "total": 32,
+      "physicalDesktop": true,
+      "nativeWindowOwnershipVerified": true,
+      "inheritedRenderingOverrides": {
+        "WEBKIT_DISABLE_DMABUF_RENDERER": null,
+        "WEBKIT_DISABLE_COMPOSITING_MODE": null,
+        "LIBGL_ALWAYS_SOFTWARE": null,
+        "QUOTAMATE_VISUAL_FORCE_REDRAW": null,
+        "QUOTAMATE_VISUAL_EXTRA_PRELOAD": null,
+        "QUOTAMATE_VISUAL_HARDWARE_POLICY": null
+      },
+      "checks": [
+        {
+          "name": "visible pet produces non-background pixels",
+          "passed": true
+        },
+        {
+          "name": "car is unchanged after switching through other pets",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "switching pets leaves no pixels when content is hidden",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "built-in CSS animation continues changing visible pixels",
+          "passed": true,
+          "distinctFrames": 7,
+          "maxChangedPixels": 6675
+        },
+        {
+          "name": "animation leaves no pixels when content is hidden",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "moving the animated pet leaves no residual pixels",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=0.7, opacity=0.35",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=0.7, opacity=0.35",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=0.7, opacity=0.65",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=0.7, opacity=0.65",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=0.7, opacity=1",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=0.7, opacity=1",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=1, opacity=0.35",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=1, opacity=0.35",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=1, opacity=0.65",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=1, opacity=0.65",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=1, opacity=1",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=1, opacity=1",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=1.5, opacity=0.35",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=1.5, opacity=0.35",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=1.5, opacity=0.65",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=1.5, opacity=0.65",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "preset roundtrip at scale=1.5, opacity=1",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "alpha clears at scale=1.5, opacity=1",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "18 rapid preset changes preserve the final car pixels",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "rapid preset changes leave no residual pixels",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "scale roundtrip preserves exact native and saved position",
+          "passed": true
+        },
+        {
+          "name": "rapid expand/collapse preserves exact native and saved position",
+          "passed": true
+        },
+        {
+          "name": "preset changes followed by immediate hide/reopen preserve position",
+          "passed": true,
+          "reopens": 3
+        },
+        {
+          "name": "custom transparent GIF continues animating",
+          "passed": true,
+          "distinctFrames": 5,
+          "maxChangedPixels": 4438
+        },
+        {
+          "name": "custom transparent GIF leaves no residual pixels",
+          "passed": true,
+          "differentPixels": 0,
+          "differentRatio": 0.0,
+          "maxChannelError": 0
+        },
+        {
+          "name": "app remains alive after visual stress",
+          "passed": true
+        }
+      ]
+    }
+  },
+  "limitations": [
+    "These 32 checks per package cover composited pet visuals, animation, alpha clearing, scaling, saved position and native hide/reopen behavior. They do not query a real Antigravity account or constitute Windows/macOS desktop acceptance.",
+    "Published CI packages are rebuilt from the pinned source. Release SHA256SUMS identifies download hashes; local package hashes below identify these physical acceptance runs."
+  ],
+  "physicalRunHarnessSha256": {
+    "scripts/linux_visual.py": "11fb337217dcb967ff173faedde87d2c5cfc005c0eae9f567b1588b2ebdc9aec",
+    "scripts/linux_visual_probe.c": "0551283d7967cbaf049b530eb0912242c90713d60a676db7f4d81c2bed85d347",
+    "scripts/linux_smoke.py": "e5fdfd82188416278dfb565d48d8d20e83ab2f6b1e513e492555390ddac6bdb0",
+    "scripts/visual_config_snapshot.py": "921635ce50e665dc82425e1e4deea3cffc72004a679017854824c9898811dd3c"
+  }
+}

@@ -146,10 +146,14 @@ jobs:
           mkdir -p /tmp/quotamate-deb
           dpkg-deb -x artifacts/linux-x64/*.deb /tmp/quotamate-deb
           dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/linux_smoke.py /tmp/quotamate-deb/usr/bin/quotamate --rapid-display-switches 8
+      - name: Check Gemini quotas and persisted top bar sources
+        run: dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/linux_smoke.py /tmp/quotamate-deb/usr/bin/quotamate --gemini-only
       - name: Check native resizing without GTK configure notifications
         run: dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/linux_smoke.py /tmp/quotamate-deb/usr/bin/quotamate --rapid-display-switches 8 --suppress-pet-configure-handlers
       - name: Smoke test the complete AppImage without FUSE
         run: APPIMAGE_EXTRACT_AND_RUN=1 dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/linux_smoke.py artifacts/linux-x64/QuotaMate_*_amd64.AppImage --rapid-display-switches 8
+      - name: Check AppImage Gemini quotas and source menus
+        run: APPIMAGE_EXTRACT_AND_RUN=1 dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/linux_smoke.py artifacts/linux-x64/QuotaMate_*_amd64.AppImage --gemini-only
       - name: Check AppImage geometry across frame-clock phases on one CPU
         run: |
           QUOTAMATE_TEST_CPU="$(/usr/bin/python3 -c 'import os; print(min(os.sched_getaffinity(0)))')"
@@ -187,6 +191,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ./artifacts/linux-x64/*.deb libwebkit2gtk-4.1-dev build-essential xvfb xauth xdotool openbox xcompmgr dbus-x11 python3-dbus python3-gi python3-gi-cairo python3-pil
           dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/linux_smoke.py /usr/bin/quotamate --rapid-display-switches 8
+          dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/linux_smoke.py /usr/bin/quotamate --gemini-only
           chmod +x artifacts/linux-x64/*.AppImage
           APPIMAGE_EXTRACT_AND_RUN=1 dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/linux_smoke.py artifacts/linux-x64/QuotaMate_*_amd64.AppImage --rapid-display-switches 8
       - name: Check composited installed Debian pet pixels
