@@ -3001,12 +3001,16 @@ dependencies = [
 
 [[package]]
 name = "quotamate"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64 0.22.1",
+ "block2",
  "chrono",
  "gtk",
  "log",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
  "reqwest",
  "serde",
  "serde_json",

@@ -5,6 +5,12 @@ import { quotaShortLabel, quotaWindows } from "../services/quota";
 
 type Metric = { label: string; remaining: number | null };
 
+function selectMetrics(metrics: Metric[], showFiveHour: boolean, showWeekly: boolean): Metric[] {
+  if (!showFiveHour && !showWeekly) return [];
+  const selected = metrics.filter(({ label }) => label === "5h" ? showFiveHour : showWeekly);
+  return selected.length ? selected : metrics;
+}
+
 function SummaryRow({ source, metrics, waiting }: { source: "Codex" | "Gemini"; metrics: Metric[]; waiting: string }) {
   return <div className={`quota-summary__row quota-summary__row--${source.toLowerCase()}`} aria-label={source}>
     <span className="quota-summary__source" title={source}>{source === "Codex" ? "C" : "G"}</span>
@@ -22,15 +28,20 @@ export function QuotaSummary({ usage, antigravityUsage, config, compact = false 
   usage: CodexUsage; antigravityUsage: AntigravityUsage | null; config: AppConfig; compact?: boolean;
 }) {
   const t = translator(config.language);
-  const codex = usage.status === "available" ? quotaWindows(usage,
-    compact ? config.compactShowFiveHour : true, compact ? config.compactShowWeekly : true)
-    .filter((window) => window.windowMinutes === 300 || window.windowMinutes === 10080) : [];
+  const showFiveHour = !compact || config.compactShowFiveHour;
+  const showWeekly = !compact || config.compactShowWeekly;
+  const showCodex = !compact || config.compactShowCodex !== false;
+  const codex = showCodex && usage.status === "available" ? quotaWindows(usage)
+    .filter((window) => window.windowMinutes === 300 || window.windowMinutes === 10080)
+    .map((window) => ({ label: quotaShortLabel(window), remaining: knownQuotaPercent(window.remainingPercent) })) : [];
   const showGemini = config.antigravityEnabled && (!compact || config.compactShowAntigravity);
-  const gemini = showGemini ? geminiWindows(antigravityUsage) : [];
-  return <div className={`quota-summary ${showGemini ? "quota-summary--dual" : ""}`}>
-    <SummaryRow source="Codex" metrics={codex.map((window) => ({ label: quotaShortLabel(window), remaining: knownQuotaPercent(window.remainingPercent) }))}
-      waiting={t(usage.status === "connecting" ? "quotaWaiting" : "quotaUnavailable")} />
-    {showGemini && <SummaryRow source="Gemini" metrics={gemini.map(({ shortLabel, quota }) => ({ label: shortLabel, remaining: knownQuotaPercent(quota.remainingPercent) }))}
+  const gemini = showGemini ? geminiWindows(antigravityUsage)
+    .map(({ shortLabel, quota }) => ({ label: shortLabel, remaining: knownQuotaPercent(quota.remainingPercent) })) : [];
+  if (!showCodex && !showGemini) return <span className="compact-logo" aria-label="QuotaMate">Q</span>;
+  return <div className={`quota-summary ${showCodex && showGemini ? "quota-summary--dual" : ""}`}>
+    {showCodex && <SummaryRow source="Codex" metrics={selectMetrics(codex, showFiveHour, showWeekly)}
+      waiting={t(usage.status === "connecting" ? "quotaWaiting" : "quotaUnavailable")} />}
+    {showGemini && <SummaryRow source="Gemini" metrics={selectMetrics(gemini, showFiveHour, showWeekly)}
       waiting={t(!antigravityUsage || antigravityUsage.status === "connecting" ? "quotaWaiting" : "quotaUnavailable")} />}
   </div>;
 }

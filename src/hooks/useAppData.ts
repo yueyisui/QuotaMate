@@ -5,23 +5,23 @@ import { resolvedLanguage } from "../i18n";
 import { createConfigSaveQueue } from "../services/configSaveQueue";
 import type { AntigravityUsage, AppConfig, CodexUsage, RuntimeStatus } from "../types";
 
-export function useAppData() {
+export function useAppData({ queueConfigSaves = false }: { queueConfigSaves?: boolean } = {}) {
   const [usage, setUsage] = useState<CodexUsage | null>(null);
   const [antigravityUsage, setAntigravityUsage] = useState<AntigravityUsage | null>(null);
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [runtime, setRuntime] = useState<RuntimeStatus | null>(null);
   const [appVersion, setAppVersion] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const linuxSaves = useRef<ReturnType<typeof createConfigSaveQueue<AppConfig>> | null>(null);
-  if (__QUOTAMATE_PLATFORM__ === "linux" && !linuxSaves.current) {
-    linuxSaves.current = createConfigSaveQueue(
+  const configSaves = useRef<ReturnType<typeof createConfigSaveQueue<AppConfig>> | null>(null);
+  if ((__QUOTAMATE_PLATFORM__ === "linux" || queueConfigSaves) && !configSaves.current) {
+    configSaves.current = createConfigSaveQueue(
       backend.getConfig, backend.saveConfig, setConfig,
       (reason) => setError(reason === null ? null : String(reason)),
     );
   }
 
   const receiveConfig = useCallback((next: AppConfig) => {
-    if (linuxSaves.current) linuxSaves.current.receive(next);
+    if (configSaves.current) configSaves.current.receive(next);
     else setConfig(next);
   }, []);
 
@@ -82,7 +82,7 @@ export function useAppData() {
   }, [receiveConfig]);
 
   const saveConfig = useCallback(async (next: AppConfig) => {
-    if (linuxSaves.current) return linuxSaves.current.patch(next);
+    if (configSaves.current) return configSaves.current.patch(next);
     setConfig(next);
     try {
       const saved = await backend.saveConfig(next);
@@ -98,8 +98,8 @@ export function useAppData() {
   }, []);
 
   const patchConfig = useCallback((change: Partial<AppConfig>) => {
-    if (!linuxSaves.current) throw new Error("Partial config saves are Linux only");
-    return linuxSaves.current.patch(change);
+    if (!configSaves.current) throw new Error("The configuration save queue is not enabled");
+    return configSaves.current.patch(change);
   }, []);
 
   const refresh = useCallback(async () => {

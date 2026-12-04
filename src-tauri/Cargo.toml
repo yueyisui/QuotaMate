@@ -1,6 +1,6 @@
 [package]
 name = "quotamate"
-version = "0.2.0"
+version = "0.2.1"
 description = "A local Codex and Antigravity quota monitor and Codex session scheduler"
 authors = ["QuotaMate contributors"]
 license = "MIT"
@@ -40,6 +40,12 @@ uuid = { version = "1", features = ["v4"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Globalization"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSAttributedString", "NSButton", "NSFont", "NSFontDescriptor", "NSImage", "NSStatusBarButton", "NSStatusItem", "NSStringDrawing", "block2"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSData", "NSDictionary", "NSString"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"

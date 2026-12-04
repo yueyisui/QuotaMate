@@ -17,12 +17,22 @@ use crate::{
 
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+mod macos_menu;
 
 pub struct TrayMenuState {
     open: MenuItem<tauri::Wry>,
+    #[cfg(target_os = "macos")]
+    display: macos_menu::DisplayMenus,
+    #[cfg(not(target_os = "macos"))]
     display_header: MenuItem<tauri::Wry>,
+    #[cfg(not(target_os = "macos"))]
     compact: MenuItem<tauri::Wry>,
+    #[cfg(not(target_os = "macos"))]
     pet: MenuItem<tauri::Wry>,
+    #[cfg(not(target_os = "macos"))]
     hidden: MenuItem<tauri::Wry>,
     startup: MenuItem<tauri::Wry>,
     refresh: MenuItem<tauri::Wry>,
@@ -33,6 +43,9 @@ pub struct TrayMenuState {
 
 pub fn create(app: &App, config: &AppConfig) -> tauri::Result<()> {
     let show_usage = MenuItem::with_id(app, "show_usage", "Open QuotaMate", true, None::<&str>)?;
+    #[cfg(target_os = "macos")]
+    let display = macos_menu::DisplayMenus::new(app)?;
+    #[cfg(not(target_os = "macos"))]
     let display_header = MenuItem::with_id(
         app,
         "display_header",
@@ -40,8 +53,11 @@ pub fn create(app: &App, config: &AppConfig) -> tauri::Result<()> {
         false,
         None::<&str>,
     )?;
+    #[cfg(not(target_os = "macos"))]
     let show_compact = MenuItem::with_id(app, "show_compact", "Compact mode", true, None::<&str>)?;
+    #[cfg(not(target_os = "macos"))]
     let show_pet = MenuItem::with_id(app, "show_pet", "Desktop pet", true, None::<&str>)?;
+    #[cfg(not(target_os = "macos"))]
     let hide_display = MenuItem::with_id(app, "hide_display", "Hidden", true, None::<&str>)?;
     let startup = MenuItem::with_id(
         app,
@@ -57,6 +73,24 @@ pub fn create(app: &App, config: &AppConfig) -> tauri::Result<()> {
     let separator_1 = PredefinedMenuItem::separator(app)?;
     let separator_2 = PredefinedMenuItem::separator(app)?;
     let separator_3 = PredefinedMenuItem::separator(app)?;
+    #[cfg(target_os = "macos")]
+    let menu = Menu::with_items(
+        app,
+        &[
+            &show_usage,
+            &refresh,
+            &settings,
+            &separator_1,
+            &display.modes,
+            &display.sources,
+            &separator_2,
+            &scheduler,
+            &startup,
+            &separator_3,
+            &exit,
+        ],
+    )?;
+    #[cfg(not(target_os = "macos"))]
     let menu = Menu::with_items(
         app,
         &[
@@ -81,9 +115,15 @@ pub fn create(app: &App, config: &AppConfig) -> tauri::Result<()> {
 
     app.manage(TrayMenuState {
         open: show_usage,
+        #[cfg(target_os = "macos")]
+        display,
+        #[cfg(not(target_os = "macos"))]
         display_header,
+        #[cfg(not(target_os = "macos"))]
         compact: show_compact,
+        #[cfg(not(target_os = "macos"))]
         pet: show_pet,
+        #[cfg(not(target_os = "macos"))]
         hidden: hide_display,
         startup,
         refresh,
@@ -150,6 +190,9 @@ pub fn create(app: &App, config: &AppConfig) -> tauri::Result<()> {
                     app.exit(0);
                 });
             }
+            #[cfg(target_os = "macos")]
+            id => macos_menu::handle_source_event(app, id),
+            #[cfg(not(target_os = "macos"))]
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
@@ -176,6 +219,47 @@ pub fn sync_menu(app: &AppHandle, config: &AppConfig) {
         return;
     };
     let chinese = config.uses_chinese();
+    #[cfg(target_os = "macos")]
+    items.display.sync(config, chinese);
+    #[cfg(not(target_os = "macos"))]
+    sync_flat_display_menu(&items, config, chinese);
+
+    let marker = |active| if active { "●" } else { "○" };
+    let labels = if chinese {
+        (
+            "打开 QuotaMate",
+            "开机自启动",
+            "刷新额度",
+            "计划任务",
+            "设置",
+            "退出",
+        )
+    } else {
+        (
+            "Open QuotaMate",
+            "Launch at startup",
+            "Refresh usage",
+            "Scheduler",
+            "Settings",
+            "Exit",
+        )
+    };
+    let _ = items.open.set_text(labels.0);
+    let _ = items
+        .startup
+        .set_text(format!("{} {}", marker(config.launch_at_startup), labels.1));
+    let _ = items.refresh.set_text(labels.2);
+    let _ = items.scheduler.set_text(labels.3);
+    let _ = items.settings.set_text(labels.4);
+    let _ = items.exit.set_text(labels.5);
+
+    // The macOS/Linux compact display lives in the panel. Refresh its text
+    // immediately when the user changes which quota windows are visible.
+    refresh_snapshots(app);
+}
+
+#[cfg(not(target_os = "macos"))]
+fn sync_flat_display_menu(items: &TrayMenuState, config: &AppConfig, chinese: bool) {
     let marker = |active| if active { "●" } else { "○" };
     let hidden = !config.compact_widget_enabled && !config.pet_enabled;
     let compact_label = if cfg!(target_os = "linux") {
@@ -183,12 +267,6 @@ pub fn sync_menu(app: &AppHandle, config: &AppConfig) {
             "顶栏额度"
         } else {
             "Top bar quota"
-        }
-    } else if cfg!(target_os = "macos") {
-        if chinese {
-            "菜单栏额度"
-        } else {
-            "Menu bar quota"
         }
     } else if chinese {
         "简洁模式"
@@ -201,68 +279,28 @@ pub fn sync_menu(app: &AppHandle, config: &AppConfig) {
         } else {
             "Top bar & desktop display"
         }
-    } else if cfg!(target_os = "macos") {
-        if chinese {
-            "菜单栏与桌面显示"
-        } else {
-            "Menu bar & desktop display"
-        }
     } else if chinese {
         "桌面显示模式"
     } else {
         "Desktop display"
     };
     let labels = if chinese {
-        (
-            "打开 QuotaMate",
-            display_label,
-            compact_label,
-            "桌面宠物",
-            "不显示",
-            "开机自启动",
-            "刷新额度",
-            "计划任务",
-            "设置",
-            "退出",
-        )
+        ("桌面宠物", "不显示")
     } else {
-        (
-            "Open QuotaMate",
-            display_label,
-            compact_label,
-            "Desktop pet",
-            "Hidden",
-            "Launch at startup",
-            "Refresh usage",
-            "Scheduler",
-            "Settings",
-            "Exit",
-        )
+        ("Desktop pet", "Hidden")
     };
-    let _ = items.open.set_text(labels.0);
-    let _ = items.display_header.set_text(labels.1);
+    let _ = items.display_header.set_text(display_label);
     let _ = items.compact.set_text(format!(
         "{} {}",
         marker(config.compact_widget_enabled),
-        labels.2
+        compact_label
     ));
     let _ = items
         .pet
-        .set_text(format!("{} {}", marker(config.pet_enabled), labels.3));
+        .set_text(format!("{} {}", marker(config.pet_enabled), labels.0));
     let _ = items
         .hidden
-        .set_text(format!("{} {}", marker(hidden), labels.4));
-    let _ = items
-        .startup
-        .set_text(format!("{} {}", marker(config.launch_at_startup), labels.5));
-    let _ = items.refresh.set_text(labels.6);
-    let _ = items.scheduler.set_text(labels.7);
-    let _ = items.settings.set_text(labels.8);
-    let _ = items.exit.set_text(labels.9);
-
-    // The macOS/Linux compact display lives in the panel. Refresh its text
-    // immediately when the user changes which quota windows are visible.
-    refresh_snapshots(app);
+        .set_text(format!("{} {}", marker(hidden), labels.1));
 }
 
 pub fn show_floating_context_menu(
@@ -397,33 +435,15 @@ fn update_snapshot(
     if let Some(tray) = app.tray_by_id("main-tray") {
         let _ = tray.set_tooltip(Some(tooltip));
         #[cfg(target_os = "macos")]
-        {
-            let mut title = compact_menu_bar_title(config, usage);
-            if config.compact_widget_enabled
-                && config.antigravity_enabled
-                && config.compact_show_antigravity
-            {
-                title = format!(
-                    "C {title} | G {}",
-                    gemini_value(antigravity, config.uses_chinese())
-                );
-            }
-            // Keep a recognizable, purpose-built template icon beside the
-            // quota. Unlike the full-color app icon, this remains crisp and
-            // visible in both light and dark macOS menu bars.
-            if let Ok(icon) = menu_bar_icon() {
-                let _ = tray.set_icon_with_as_template(Some(icon), true);
-            }
-            // Passing None means "leave the native title unset" and can retain
-            // the previous title on macOS. An explicit empty title clears it.
-            let _ = tray.set_title(Some(title));
+        if let Err(error) = macos::update(&tray, config, usage, antigravity) {
+            log::warn!("Unable to update menu bar quota display: {error}");
         }
     }
 }
 
-pub(super) fn gemini_value(usage: &AntigravityUsage, _chinese: bool) -> String {
+fn gemini_windows(usage: &AntigravityUsage) -> [Option<Option<f64>>; 2] {
     if usage.status != "available" {
-        return "—".into();
+        return [None, None];
     }
     // The two slots represent reported ordinary Gemini windows. An absent
     // slot stays absent; an explicitly unknown percentage is shown as a dash.
@@ -447,17 +467,54 @@ pub(super) fn gemini_value(usage: &AntigravityUsage, _chinese: bool) -> String {
             }
         }
     }
-    let values: Vec<_> = windows
-        .into_iter()
-        .enumerate()
-        .filter_map(|(index, remaining)| {
-            let label = if index == 0 { "5h" } else { "W" };
-            remaining.map(|remaining| match remaining {
-                Some(value) => format!("{label} {value:.0}%"),
-                None => format!("{label} —"),
-            })
+    windows
+}
+
+fn gemini_cells(usage: &AntigravityUsage) -> [Option<String>; 2] {
+    format_gemini_cells(gemini_windows(usage))
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux", test))]
+fn compact_gemini_windows(
+    usage: &AntigravityUsage,
+    config: &AppConfig,
+) -> [Option<Option<f64>>; 2] {
+    let all = gemini_windows(usage);
+    select_compact_windows(all, config)
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux", test))]
+fn select_compact_windows<T: Copy>(all: [Option<T>; 2], config: &AppConfig) -> [Option<T>; 2] {
+    let [five_hour, weekly] = all;
+    match (config.compact_show_five_hour, config.compact_show_weekly) {
+        (true, false) if five_hour.is_some() => [five_hour, None],
+        (false, true) if weekly.is_some() => [None, weekly],
+        (false, false) => [None, None],
+        _ => all,
+    }
+}
+
+fn format_gemini_cells([session, weekly]: [Option<Option<f64>>; 2]) -> [Option<String>; 2] {
+    let cell = |label: &str, remaining: Option<Option<f64>>| {
+        remaining.map(|value| match value {
+            Some(value) => format!("{label} {value:.0}%"),
+            None => format!("{label} —"),
         })
-        .collect();
+    };
+    [cell("5h", session), cell("W", weekly)]
+}
+
+pub(super) fn gemini_value(usage: &AntigravityUsage, _chinese: bool) -> String {
+    join_quota_cells(gemini_cells(usage))
+}
+
+#[cfg(target_os = "linux")]
+fn compact_gemini_value(usage: &AntigravityUsage, config: &AppConfig) -> String {
+    join_quota_cells(format_gemini_cells(compact_gemini_windows(usage, config)))
+}
+
+fn join_quota_cells(cells: [Option<String>; 2]) -> String {
+    let values: Vec<_> = cells.into_iter().flatten().collect();
     if values.is_empty() {
         "—".into()
     } else {
@@ -652,12 +709,16 @@ mod gemini_summary_tests {
     }
 }
 
-fn quota_value(window: &UsageWindow) -> String {
-    let label = match window.window_minutes {
+fn quota_window_label(minutes: i64) -> String {
+    match minutes {
         10_080 => "W".into(),
         minutes if minutes % 60 == 0 => format!("{}h", minutes / 60),
         minutes => format!("{minutes}m"),
-    };
+    }
+}
+
+fn quota_value(window: &UsageWindow) -> String {
+    let label = quota_window_label(window.window_minutes);
     format!("{label} {:.0}%", window.remaining_percent)
 }
 
@@ -671,10 +732,21 @@ fn compact_menu_bar_title(config: &AppConfig, usage: &CodexUsage) -> String {
     if !config.compact_widget_enabled {
         return String::new();
     }
-    let values: Vec<_> = usage
-        .visible_windows(config.compact_show_five_hour, config.compact_show_weekly)
+    let windows = select_compact_windows([usage.five_hour.as_ref(), usage.weekly.as_ref()], config);
+    let other = ((config.compact_show_five_hour && config.compact_show_weekly)
+        || windows.iter().all(Option::is_none))
+    .then_some(usage.other_windows.iter());
+    let values: Vec<_> = windows
         .into_iter()
-        .map(quota_value)
+        .flatten()
+        .chain(other.into_iter().flatten())
+        .map(|window| {
+            if config.macos_menu_bar_show_window_labels {
+                quota_value(window)
+            } else {
+                format!("{:.0}%", window.remaining_percent)
+            }
+        })
         .collect();
     if values.is_empty() {
         "—".into()

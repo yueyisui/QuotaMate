@@ -347,8 +347,12 @@ pub fn attach_main_close_behavior(window: &WebviewWindow) {
 }
 
 fn compact_collapsed_size(app: &AppHandle, config: &AppConfig) -> (f64, f64) {
-    if config.antigravity_enabled && config.compact_show_antigravity {
-        return (266.0, 82.0);
+    let show_gemini = config.antigravity_enabled && config.compact_show_antigravity;
+    match (config.compact_show_codex, show_gemini) {
+        (true, true) => return (266.0, 82.0),
+        (false, true) => return (232.0, 58.0),
+        (false, false) => return (150.0, 58.0),
+        (true, false) => {}
     }
     let state = app.state::<Arc<AppState>>();
     let visible_values = state

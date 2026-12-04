@@ -46,8 +46,13 @@ pub struct AppConfig {
     pub compact_widget_locked: bool,
     pub compact_show_five_hour: bool,
     pub compact_show_weekly: bool,
+    pub compact_show_codex: bool,
     pub antigravity_enabled: bool,
     pub compact_show_antigravity: bool,
+    pub macos_menu_bar_layout: String,
+    pub macos_menu_bar_show_logo: bool,
+    pub macos_menu_bar_show_provider_labels: bool,
+    pub macos_menu_bar_show_window_labels: bool,
     pub compact_position: Option<WindowPosition>,
     pub pet_enabled: bool,
     pub pet_image: Option<String>,
@@ -79,8 +84,13 @@ impl Default for AppConfig {
             compact_widget_locked: false,
             compact_show_five_hour: true,
             compact_show_weekly: true,
+            compact_show_codex: true,
             antigravity_enabled: true,
             compact_show_antigravity: true,
+            macos_menu_bar_layout: "stacked".into(),
+            macos_menu_bar_show_logo: true,
+            macos_menu_bar_show_provider_labels: true,
+            macos_menu_bar_show_window_labels: true,
             compact_position: None,
             pet_enabled: false,
             pet_image: None,
@@ -106,6 +116,9 @@ impl AppConfig {
         self.config_version = CONFIG_VERSION;
         if !matches!(self.language.as_str(), "system" | "zh-CN" | "en") {
             self.language = "system".into();
+        }
+        if !matches!(self.macos_menu_bar_layout.as_str(), "stacked" | "grid") {
+            self.macos_menu_bar_layout = "stacked".into();
         }
         self.refresh_interval = self.refresh_interval.clamp(30, 3600);
         self.pet_scale = self.pet_scale.clamp(0.7, 1.5);
@@ -302,9 +315,43 @@ mod tests {
         assert_eq!(config.config_version, CONFIG_VERSION);
         assert!(config.antigravity_enabled);
         assert!(config.compact_show_antigravity);
+        assert!(config.compact_show_codex);
+        assert_eq!(config.macos_menu_bar_layout, "stacked");
+        assert!(config.macos_menu_bar_show_logo);
+        assert!(config.macos_menu_bar_show_provider_labels);
+        assert!(config.macos_menu_bar_show_window_labels);
         assert_eq!(config.pet_quota_source, "codex");
         assert_eq!(config.pet_preset, "dog");
         assert!(!config.compact_show_weekly);
+    }
+
+    #[test]
+    fn macos_menu_bar_layout_is_saved_and_normalized() {
+        let mut config: AppConfig =
+            serde_json::from_str(r#"{"macosMenuBarLayout":"grid","petPreset":"dog"}"#).unwrap();
+        config.normalize();
+        let serialized = serde_json::to_value(&config).unwrap();
+        assert_eq!(serialized["macosMenuBarLayout"], "grid");
+        config.macos_menu_bar_layout = "unknown".into();
+        config.normalize();
+        assert_eq!(config.macos_menu_bar_layout, "stacked");
+        assert_eq!(config.pet_preset, "dog");
+    }
+
+    #[test]
+    fn hiding_either_compact_source_preserves_the_display_mode() {
+        let mut config: AppConfig = serde_json::from_str(
+            r#"{"compactWidgetEnabled":true,"compactShowCodex":false,"compactShowAntigravity":true}"#,
+        ).unwrap();
+        config.normalize();
+        assert!(config.compact_widget_enabled);
+        assert!(!config.compact_show_codex);
+        assert!(config.compact_show_antigravity);
+        config.compact_show_antigravity = false;
+        config.normalize();
+        assert!(config.compact_widget_enabled);
+        assert!(!config.compact_show_codex);
+        assert!(!config.compact_show_antigravity);
     }
 
     #[test]

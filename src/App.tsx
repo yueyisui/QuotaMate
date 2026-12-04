@@ -200,15 +200,22 @@ function SchedulerPage() {
 }
 
 function SettingsPage() {
-  const { config, saveConfig, patchConfig, setConfig, error, setError } = useAppData();
+  const { config, saveConfig, patchConfig, setConfig, error, setError } = useAppData({ queueConfigSaves: IS_MACOS });
   const [petHistory, setPetHistory] = useState<PetImageHistoryEntry[]>([]);
   const t = translator(config?.language);
   useEffect(() => {
     void backend.getPetImageHistory().then(setPetHistory).catch((reason) => setError(String(reason)));
   }, [config?.petImage, setError]);
   if (!config) return <Loading />;
+  const menuBarLayout = config.macosMenuBarLayout ?? "stacked";
+  const { compactShowFiveHour, compactShowWeekly } = config;
+  const showCodex = config.compactShowCodex ?? true;
+  const showGemini = config.compactShowAntigravity;
+  const showLogo = config.macosMenuBarShowLogo ?? true;
+  const showProviders = config.macosMenuBarShowProviderLabels ?? true;
+  const showWindows = config.macosMenuBarShowWindowLabels ?? true;
   const patch = (change: Partial<AppConfig>) => {
-    if (IS_LINUX) void patchConfig(change).catch(() => { /* The hook displays save errors. */ });
+    if (IS_LINUX || IS_MACOS) void patchConfig(change).catch(() => { /* The hook displays save errors. */ });
     else void saveConfig({ ...config, ...change });
   };
   const choosePet = async () => {
@@ -250,17 +257,108 @@ function SettingsPage() {
         <Toggle label={t("showWeekly")} checked={config.showWeekly} onChange={(showWeekly) => patch({ showWeekly })} />
         <Toggle label={t("showCountdown")} checked={config.showResetCountdown} onChange={(showResetCountdown) => patch({ showResetCountdown })} />
       </SettingsSection>
-      <SettingsSection title={t("display")}>
-        <p className="section-note">{t("mutuallyExclusive")}</p>
-        <Toggle label={t(IS_LINUX ? "enableTopBar" : "enableCompact")} checked={config.compactWidgetEnabled} onChange={(compactWidgetEnabled) => patch({ compactWidgetEnabled, petEnabled: compactWidgetEnabled ? false : config.petEnabled })} />
-        <div className="setting-row compact-content-setting"><span><strong>{t("compactContent")}</strong><small>{t(IS_LINUX ? "compactContentDescLinux" : IS_MACOS ? "compactContentDescMac" : "compactContentDesc")}</small></span><div className="segmented-control">
-          <button className={config.compactShowFiveHour && !config.compactShowWeekly ? "active" : ""} onClick={() => patch({ compactShowFiveHour: true, compactShowWeekly: false })}>{t("onlyFiveHour")}</button>
-          <button className={!config.compactShowFiveHour && config.compactShowWeekly ? "active" : ""} onClick={() => patch({ compactShowFiveHour: false, compactShowWeekly: true })}>{t("onlyWeekly")}</button>
-          <button className={config.compactShowFiveHour && config.compactShowWeekly ? "active" : ""} onClick={() => patch({ compactShowFiveHour: true, compactShowWeekly: true })}>{t("showAll")}</button>
-        </div></div>
-        <Toggle label={t("compactShowAntigravity")} description={t("geminiSummaryDesc")} checked={config.compactShowAntigravity} onChange={(compactShowAntigravity) => patch({ compactShowAntigravity })} />
+      <SettingsSection title={t(IS_MACOS ? "menuBarSettings" : "display")}>
+        <Toggle
+          label={t(IS_MACOS ? "enableMenuBar" : IS_LINUX ? "enableTopBar" : "enableCompact")}
+          description={IS_LINUX ? t("topBarSupport") : undefined}
+          checked={config.compactWidgetEnabled}
+          onChange={(compactWidgetEnabled) => patch({ compactWidgetEnabled, petEnabled: compactWidgetEnabled ? false : config.petEnabled })}
+        />
+        <div className="setting-row">
+          <span>
+            <strong>{t("compactSources")}</strong>
+            <small>{IS_MACOS && !showCodex && !showGemini ? t("menuBarIconOnly") : t("compactSourcesDesc")}</small>
+          </span>
+          <div className="segmented-control" role="group" aria-label={t("compactSources")}>
+            <button
+              type="button"
+              className={showCodex ? "active" : ""}
+              aria-pressed={showCodex}
+              onClick={() => patch({ compactShowCodex: !showCodex })}
+            >Codex</button>
+            <button
+              type="button"
+              className={showGemini ? "active" : ""}
+              aria-pressed={showGemini}
+              onClick={() => patch({ compactShowAntigravity: !showGemini })}
+            >Gemini</button>
+          </div>
+        </div>
+        <div className="setting-row compact-content-setting">
+          <span><strong>{t("compactContent")}</strong><small>{t("compactContentDesc")}</small></span>
+          <div className="segmented-control" role="group" aria-label={t("compactContent")}>
+            <button
+              type="button"
+              className={compactShowFiveHour && !compactShowWeekly ? "active" : ""}
+              aria-pressed={compactShowFiveHour && !compactShowWeekly}
+              onClick={() => patch({ compactShowFiveHour: true, compactShowWeekly: false })}
+            >{t("onlyFiveHour")}</button>
+            <button
+              type="button"
+              className={!compactShowFiveHour && compactShowWeekly ? "active" : ""}
+              aria-pressed={!compactShowFiveHour && compactShowWeekly}
+              onClick={() => patch({ compactShowFiveHour: false, compactShowWeekly: true })}
+            >{t("onlyWeekly")}</button>
+            <button
+              type="button"
+              className={compactShowFiveHour && compactShowWeekly ? "active" : ""}
+              aria-pressed={compactShowFiveHour && compactShowWeekly}
+              onClick={() => patch({ compactShowFiveHour: true, compactShowWeekly: true })}
+            >{t("showAll")}</button>
+          </div>
+        </div>
+        {IS_MACOS && (
+          <details className="settings-disclosure">
+            <summary className="setting-row">
+              <strong>{t("menuBarAppearance")}</strong>
+              <small className="settings-disclosure__value">{t(menuBarLayout === "grid" ? "menuBarLayoutGrid" : "menuBarLayoutStacked")}</small>
+            </summary>
+            <div className="setting-row">
+              <strong>{t("menuBarLayout")}</strong>
+              <div className="segmented-control" role="group" aria-label={t("menuBarLayout")}>
+                <button
+                  type="button"
+                  className={menuBarLayout === "stacked" ? "active" : ""}
+                  aria-pressed={menuBarLayout === "stacked"}
+                  onClick={() => patch({ macosMenuBarLayout: "stacked" })}
+                >{t("menuBarLayoutStacked")}</button>
+                <button
+                  type="button"
+                  className={menuBarLayout === "grid" ? "active" : ""}
+                  aria-pressed={menuBarLayout === "grid"}
+                  onClick={() => patch({ macosMenuBarLayout: "grid" })}
+                >{t("menuBarLayoutGrid")}</button>
+              </div>
+            </div>
+            <div className="setting-row">
+              <strong>{t("menuBarParts")}</strong>
+              <div className="segmented-control" role="group" aria-label={t("menuBarParts")}>
+                <button
+                  type="button"
+                  className={showLogo ? "active" : ""}
+                  aria-pressed={showLogo}
+                  onClick={() => patch({ macosMenuBarShowLogo: !showLogo })}
+                >{t("menuBarShowLogo")}</button>
+                <button
+                  type="button"
+                  className={showProviders ? "active" : ""}
+                  aria-pressed={showProviders}
+                  onClick={() => patch({ macosMenuBarShowProviderLabels: !showProviders })}
+                >{t("menuBarShowProviderLabels")}</button>
+                <button
+                  type="button"
+                  className={showWindows ? "active" : ""}
+                  aria-pressed={showWindows}
+                  onClick={() => patch({ macosMenuBarShowWindowLabels: !showWindows })}
+                >{t("menuBarShowWindowLabels")}</button>
+              </div>
+            </div>
+          </details>
+        )}
         {!IS_MACOS && !IS_LINUX && <Toggle label={t("lockCompact")} checked={config.compactWidgetLocked} onChange={(compactWidgetLocked) => patch({ compactWidgetLocked })} />}
-        <Toggle label={t("enablePet")} checked={config.petEnabled} onChange={(petEnabled) => patch({ petEnabled, compactWidgetEnabled: petEnabled ? false : config.compactWidgetEnabled })} />
+      </SettingsSection>
+      <SettingsSection title={t("desktopPet")}>
+        <Toggle label={t("enablePet")} description={t("mutuallyExclusive")} checked={config.petEnabled} onChange={(petEnabled) => patch({ petEnabled, compactWidgetEnabled: petEnabled ? false : config.compactWidgetEnabled })} />
         <Toggle label={t("petAlwaysTop")} checked={config.petAlwaysOnTop} onChange={(petAlwaysOnTop) => patch({ petAlwaysOnTop })} />
         <label className="setting-row"><span><strong>{t("petQuotaSource")}</strong><small>{t("petQuotaSourceDesc")}</small></span><select value={config.petQuotaSource} onChange={(event) => patch({ petQuotaSource: event.target.value as AppConfig["petQuotaSource"] })}><option value="codex">Codex</option><option value="antigravity">{t("geminiSource")}</option></select></label>
         <div className="pet-picker">
@@ -337,12 +435,13 @@ function CompactWidget() {
     collapseTimer.current = null;
   };
   const t = translator(config?.language);
-  const visibleWindows = usage && config ? quotaWindows(usage, config.compactShowFiveHour, config.compactShowWeekly) : [];
+  const showCodex = config?.compactShowCodex !== false;
+  const visibleWindows = usage && config && showCodex ? quotaWindows(usage, config.compactShowFiveHour, config.compactShowWeekly) : [];
   const visibleCount = visibleWindows.length;
   const showGemini = Boolean(config?.antigravityEnabled && config.compactShowAntigravity);
   useEffect(() => {
     if (usage && config) void backend.setCompactExpanded(expanded);
-  }, [visibleCount, expanded, showGemini, Boolean(usage), Boolean(config)]);
+  }, [visibleCount, expanded, showCodex, showGemini, Boolean(usage), Boolean(config)]);
   useEffect(() => { const promise = listen("compact-collapse", () => { cancelPendingCollapse(); setExpanded(false); }); return () => { cancelPendingCollapse(); void promise.then((unlisten) => unlisten()); }; }, []);
   const expand = (next: boolean) => {
     cancelPendingCollapse();
@@ -359,7 +458,7 @@ function CompactWidget() {
   const gesture = useWindowGesture({ enabled: true, draggable: !config?.compactWidgetLocked, onClick: () => expand(true) });
   if (!usage || !config) return <Loading />;
   return (
-    <div className={`compact-widget floating-surface ${expanded ? "compact-widget--expanded" : ""} ${showGemini ? "compact-widget--dual" : ""} ${config.compactWidgetLocked ? "compact-widget--locked" : ""}`} style={{ opacity: config.opacity }} {...(!expanded ? gesture.surfaceProps : {})} onMouseEnter={cancelPendingCollapse} onMouseLeave={collapseAfterLeave} onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); void backend.showFloatingContextMenu("compact"); }}>
+    <div className={`compact-widget floating-surface ${expanded ? "compact-widget--expanded" : ""} ${showCodex && showGemini ? "compact-widget--dual" : ""} ${config.compactWidgetLocked ? "compact-widget--locked" : ""}`} style={{ opacity: config.opacity }} {...(!expanded ? gesture.surfaceProps : {})} onMouseEnter={cancelPendingCollapse} onMouseLeave={collapseAfterLeave} onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); void backend.showFloatingContextMenu("compact"); }}>
       {!expanded ? <div className="compact-collapsed">
         <button type="button" className={`drag-grip ${gesture.dragError ? "drag-grip--error" : ""}`} {...gesture.dragHandleProps}
           title={t(gesture.dragError ? "dragFailed" : config.compactWidgetLocked ? "unlock" : "compactDrag")} aria-label={t(config.compactWidgetLocked ? "unlock" : "compactDrag")}

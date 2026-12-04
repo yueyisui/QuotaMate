@@ -54,9 +54,11 @@ QuotaMate 是一个轻量的本地额度助手。它读取本机 Codex CLI 返�
 
 ### macOS：原生菜单栏额度
 
-- 右上角以 **QuotaMate 单色 Logo + `5h 50% · W 63%`** 的形式显示，不创建普通桌面浮窗。
+- 在「设置 → 菜单栏 → 额度来源」可分别选择 Codex 和 Gemini，两项都关闭时仍保留 QuotaMate 图标入口。
+- 「外观」可选择「双行」或「三行表格」，并分别隐藏 Logo、`C/G` 和 `5h/W` 标签。两个来源共同显示时，某一方缺失的对齐格用 `—` 表示。
+- 「额度时段」同时适用于 Codex 和 Gemini。某个来源缺少所选时段时，该来源会显示实际返回的其他时段。
 - 左键单击后，在菜单栏下方展开额度详情；切换到其他位置或鼠标移开后自动收起。
-- 右键打开快捷菜单，可切换显示模式、刷新、进入设置或退出。
+- 右键打开快捷菜单，从「显示方式」切换模式，或在「菜单栏额度来源」勾选 Codex、Gemini。
 - 关闭或最小化主窗口后，点击 Dock 图标会恢复主界面。
 
 ### Ubuntu：原生顶栏额度
@@ -128,12 +130,12 @@ QuotaMate 是一个轻量的本地额度助手。它读取本机 Codex CLI 返�
 
 ## 下载与安装
 
-前往 [GitHub Releases](https://github.com/yueyisui/QuotaMate/releases/latest) 下载与你的系统对应的文件。v0.2.0 先提供 Windows，macOS 和 Ubuntu 暂可下载 v0.1.6。
+前往 [GitHub Releases](https://github.com/yueyisui/QuotaMate/releases/latest) 下载与你的系统对应的文件。v0.2.1 提供 Windows 和 macOS 安装包；Ubuntu 仍可下载 [v0.1.6](https://github.com/yueyisui/QuotaMate/releases/tag/v0.1.6)。
 
 | 平台 | 当前支持 | 推荐文件 | 安装方式 |
 | --- | --- | --- | --- |
-| Windows | Windows 10/11 x64 | [0.2.0 安装包](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.0/QuotaMate_0.2.0_x64-setup.exe) | 运行安装程序，或下载同版本免安装 EXE |
-| macOS | macOS 10.15+，Apple Silicon | [0.1.6 DMG](https://github.com/yueyisui/QuotaMate/releases/download/v0.1.6/QuotaMate_0.1.6_aarch64.dmg) | 打开 DMG，将 QuotaMate 拖入“应用程序” |
+| Windows | Windows 10/11 x64 | [0.2.1 安装包](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.1/QuotaMate_0.2.1_x64-setup.exe) | 运行安装程序，或下载同版本免安装 EXE |
+| macOS | macOS 10.15+，Apple Silicon | [0.2.1 DMG](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.1/QuotaMate_0.2.1_aarch64.dmg) | 打开 DMG，将 QuotaMate 拖入“应用程序” |
 | Ubuntu | 22.04 / 24.04 LTS x64 | `QuotaMate_0.1.6_amd64.deb` / `.AppImage` | 推荐 `sudo apt install ./QuotaMate_0.1.6_amd64.deb`；见 [Ubuntu 说明](docs/ubuntu-first-run.md) |
 
 运行前请确保 Codex CLI 或包含 Codex CLI 的 Codex 桌面应用已经安装并登录。Windows 还需要 WebView2 Runtime（多数 Windows 10/11 设备已预装）；macOS 使用系统 WebKit。

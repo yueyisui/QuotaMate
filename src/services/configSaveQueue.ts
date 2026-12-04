@@ -1,4 +1,4 @@
-/** Serialize Linux settings writes while keeping newer edits visible. */
+/** Serialize settings writes while keeping newer edits visible. */
 export function createConfigSaveQueue<T extends object>(
   read: () => Promise<T>,
   write: (next: T) => Promise<T>,

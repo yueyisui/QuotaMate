@@ -94,17 +94,43 @@ test("the readout contains no raw model names, plans, accounts or other families
   assert.doesNotMatch(html, /Gemini Models|Weekly Limit Remaining|Five Hour Limit Remaining|Claude|GPT|Private|example\.test|179627/);
 });
 
-test("compact window preferences affect Codex independently of Gemini", () => {
+test("compact window preferences apply to both Codex and Gemini", () => {
   const weekly = render({ compact: true, settings: { compactShowFiveHour: false, compactShowWeekly: true } });
   assert.deepEqual(metrics(weekly, "Codex"), [["W", "68%"]]);
-  assert.deepEqual(metrics(weekly, "Gemini"), [["5h", "49%"], ["W", "28%"]]);
+  assert.deepEqual(metrics(weekly, "Gemini"), [["W", "28%"]]);
   const fiveHour = render({ compact: true, settings: { compactShowFiveHour: true, compactShowWeekly: false } });
   assert.deepEqual(metrics(fiveHour, "Codex"), [["5h", "82%"]]);
-  assert.deepEqual(metrics(fiveHour, "Gemini"), [["5h", "49%"], ["W", "28%"]]);
+  assert.deepEqual(metrics(fiveHour, "Gemini"), [["5h", "49%"]]);
+});
+
+test("compact fallback uses each provider's reported windows independently", () => {
+  const fiveHour = render({
+    compact: true, settings: { compactShowFiveHour: true, compactShowWeekly: false },
+    usage: codex({ fiveHour: null, otherWindows: [window(60, 11)] }),
+  });
+  assert.deepEqual(metrics(fiveHour, "Codex"), [["W", "68%"]]);
+  assert.deepEqual(metrics(fiveHour, "Gemini"), [["5h", "49%"]]);
+
+  const weekly = render({
+    compact: true, settings: { compactShowFiveHour: false, compactShowWeekly: true },
+    antigravityUsage: gemini({ quotas: [quota("gemini-session", 0)] }),
+  });
+  assert.deepEqual(metrics(weekly, "Codex"), [["W", "68%"]]);
+  assert.deepEqual(metrics(weekly, "Gemini"), [["5h", "0%"]]);
+});
+
+test("a reported unknown percentage retains the selected window", () => {
+  const html = render({
+    compact: true, settings: { compactShowFiveHour: true, compactShowWeekly: false },
+    usage: codex({ fiveHour: window(300, null) }),
+    antigravityUsage: gemini({ quotas: [quota("gemini-session", null), quota("gemini-weekly", 50)] }),
+  });
+  assert.deepEqual(metrics(html, "Codex"), [["5h", "Unavailable"]]);
+  assert.deepEqual(metrics(html, "Gemini"), [["5h", "Unavailable"]]);
 });
 
 test("pet readout ignores compact-only window and Gemini visibility preferences", () => {
-  const html = render({ settings: { compactShowFiveHour: false, compactShowWeekly: false, compactShowAntigravity: false } });
+  const html = render({ settings: { compactShowFiveHour: false, compactShowWeekly: false, compactShowCodex: false, compactShowAntigravity: false } });
   assert.deepEqual(metrics(html, "Codex"), [["5h", "82%"], ["W", "68%"]]);
   assert.deepEqual(metrics(html, "Gemini"), [["5h", "49%"], ["W", "28%"]]);
 });
@@ -142,6 +168,21 @@ test("compact Gemini visibility does not fabricate a hidden provider row", () =>
   const html = render({ compact: true, settings: { compactShowAntigravity: false } });
   assert.ok(!hasSource(html, "Gemini"));
   assert.deepEqual(metrics(html, "Codex"), [["5h", "82%"], ["W", "68%"]]);
+});
+
+test("compact Gemini remains visible when Codex is hidden", () => {
+  const html = render({ compact: true, settings: { compactShowCodex: false } });
+  assert.ok(!hasSource(html, "Codex"));
+  assert.ok(hasSource(html, "Gemini"));
+  assert.deepEqual(metrics(html, "Gemini"), [["5h", "49%"], ["W", "28%"]]);
+  assert.doesNotMatch(html, /quota-summary--dual/);
+});
+
+test("compact display keeps the QuotaMate logo when both sources are hidden", () => {
+  const html = render({ compact: true, settings: { compactShowCodex: false, compactShowAntigravity: false } });
+  assert.ok(!hasSource(html, "Codex"));
+  assert.ok(!hasSource(html, "Gemini"));
+  assert.match(html, /aria-label="QuotaMate"/);
 });
 
 test("legacy model percentages without a known period stay in details only", () => {

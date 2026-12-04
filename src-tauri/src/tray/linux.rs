@@ -87,41 +87,74 @@ fn update_usage(
     antigravity: &AntigravityUsage,
     config: &AppConfig,
 ) {
-    let mut summary = usage_summary(usage, config);
-    if config.antigravity_enabled && config.compact_show_antigravity {
-        summary = format!(
-            "C {summary} | G {}",
-            super::gemini_value(antigravity, config.uses_chinese())
-        );
-    }
+    let summary = display_summary(usage, antigravity, config);
     // An empty string explicitly clears a previous AppIndicator label when
-    // switching to a pet or hidden mode. The icon/menu remain available.
-    let title = if config.compact_widget_enabled {
-        summary.as_str()
-    } else {
-        ""
-    };
+    // hiding the readout. The icon/menu remain available.
+    let title = summary
+        .as_ref()
+        .filter(|_| config.compact_widget_enabled)
+        .map_or("", |(_, value)| value.as_str());
     let _ = tray.set_title(Some(title));
     if let Some(menu) = app.try_state::<UsageMenu>() {
-        let _ = menu.0.set_text(
-            if config.antigravity_enabled && config.compact_show_antigravity {
-                summary
-            } else {
-                format!("Codex · {summary}")
+        let label = summary.map_or_else(
+            || {
+                if config.uses_chinese() {
+                    "查看额度"
+                } else {
+                    "View quota"
+                }
+                .into()
             },
+            |(prefix, value)| format!("{prefix}{value}"),
         );
+        let _ = menu.0.set_text(label);
+    }
+}
+
+fn display_summary(
+    usage: &CodexUsage,
+    antigravity: &AntigravityUsage,
+    config: &AppConfig,
+) -> Option<(&'static str, String)> {
+    let codex = (!config.compact_widget_enabled || config.compact_show_codex)
+        .then(|| usage_summary(usage, config));
+    let gemini = (config.antigravity_enabled && config.compact_show_antigravity).then(|| {
+        if config.compact_widget_enabled {
+            super::compact_gemini_value(antigravity, config)
+        } else {
+            super::gemini_value(antigravity, config.uses_chinese())
+        }
+    });
+    match (codex, gemini) {
+        (Some(codex), Some(gemini)) => Some(("", format!("C {codex} | G {gemini}"))),
+        (Some(codex), None) => Some(("Codex · ", codex)),
+        (None, Some(gemini)) => Some(("Gemini · ", gemini)),
+        (None, None) => None,
     }
 }
 
 fn usage_summary(usage: &CodexUsage, config: &AppConfig) -> String {
-    let values: Vec<_> = usage
-        .visible_windows(
-            !config.compact_widget_enabled || config.compact_show_five_hour,
-            !config.compact_widget_enabled || config.compact_show_weekly,
-        )
-        .into_iter()
-        .map(super::quota_value)
-        .collect();
+    let values: Vec<_> = if config.compact_widget_enabled {
+        let windows = super::select_compact_windows(
+            [usage.five_hour.as_ref(), usage.weekly.as_ref()],
+            config,
+        );
+        let other = ((config.compact_show_five_hour && config.compact_show_weekly)
+            || windows.iter().all(Option::is_none))
+        .then_some(usage.other_windows.iter());
+        windows
+            .into_iter()
+            .flatten()
+            .chain(other.into_iter().flatten())
+            .map(super::quota_value)
+            .collect()
+    } else {
+        usage
+            .visible_windows(true, true)
+            .into_iter()
+            .map(super::quota_value)
+            .collect()
+    };
     if !values.is_empty() {
         return values.join(" · ");
     }
@@ -200,5 +233,22 @@ mod tests {
         assert_eq!(usage_summary(&empty, &config), "No quota reported");
         config.language = "zh-CN".into();
         assert_eq!(usage_summary(&empty, &config), "暂无额度数据");
+    }
+
+    #[test]
+    fn hiding_codex_keeps_gemini_in_the_panel() {
+        let mut config = AppConfig {
+            compact_widget_enabled: true,
+            compact_show_codex: false,
+            ..AppConfig::default()
+        };
+        let codex = CodexUsage::connecting();
+        let gemini = AntigravityUsage::connecting();
+        assert_eq!(
+            display_summary(&codex, &gemini, &config),
+            Some(("Gemini · ", "—".into()))
+        );
+        config.compact_show_antigravity = false;
+        assert_eq!(display_summary(&codex, &gemini, &config), None);
     }
 }

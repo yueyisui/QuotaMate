@@ -91,8 +91,13 @@ export interface AppConfig {
   compactWidgetLocked: boolean;
   compactShowFiveHour: boolean;
   compactShowWeekly: boolean;
+  compactShowCodex: boolean;
   antigravityEnabled: boolean;
   compactShowAntigravity: boolean;
+  macosMenuBarLayout: "stacked" | "grid";
+  macosMenuBarShowLogo: boolean;
+  macosMenuBarShowProviderLabels: boolean;
+  macosMenuBarShowWindowLabels: boolean;
   petQuotaSource: "codex" | "antigravity";
   compactPosition: WindowPosition | null;
   petEnabled: boolean;

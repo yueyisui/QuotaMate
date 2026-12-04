@@ -54,9 +54,11 @@ Compact mode keeps only the numbers that matter. Show `5h`, `W`, or both. It is 
 
 ### macOS: native menu bar quota
 
-- Appears as the **QuotaMate monochrome logo + `5h 50% · W 63%`** in the right side of the menu bar, without a normal desktop widget.
+- Choose Codex or Gemini independently in Settings → Menu bar → Quota sources. The QuotaMate icon remains available when both are turned off.
+- Under Appearance, choose **Two rows** or **Three-row grid**, then show or hide the logo, `C/G`, and `5h/W` labels. A missing cell in a shared period shows `—`.
+- The quota window selection applies to Codex and Gemini. Each source falls back to its reported windows when the selected period is absent.
 - Left-click to open a detailed quota panel underneath; it closes when focus moves away or the pointer leaves.
-- Right-click for display modes, refresh, settings, and exit.
+- Right-click to switch display modes or select Codex and Gemini under Menu bar sources.
 - Clicking the Dock icon restores the main window after it has been closed or minimized.
 
 ### Ubuntu: native top-bar quota
@@ -126,12 +128,12 @@ The scheduler can start one minimal Codex session at multiple local times:
 
 ## Download and install
 
-Open [GitHub Releases](https://github.com/yueyisui/QuotaMate/releases/latest) and download the file for your system. v0.2.0 ships first for Windows. macOS and Ubuntu downloads remain available in v0.1.6.
+Open [GitHub Releases](https://github.com/yueyisui/QuotaMate/releases/latest) and download the file for your system. v0.2.1 ships for Windows and macOS. Ubuntu packages remain available in [v0.1.6](https://github.com/yueyisui/QuotaMate/releases/tag/v0.1.6).
 
 | Platform | Current support | Recommended file | Installation |
 | --- | --- | --- | --- |
-| Windows | Windows 10/11 x64 | [0.2.0 installer](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.0/QuotaMate_0.2.0_x64-setup.exe) | Run the installer, or use the portable EXE from the same release |
-| macOS | macOS 10.15+, Apple Silicon | [0.1.6 DMG](https://github.com/yueyisui/QuotaMate/releases/download/v0.1.6/QuotaMate_0.1.6_aarch64.dmg) | Open the DMG and drag QuotaMate into Applications |
+| Windows | Windows 10/11 x64 | [0.2.1 installer](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.1/QuotaMate_0.2.1_x64-setup.exe) | Run the installer, or use the portable EXE from the same release |
+| macOS | macOS 10.15+, Apple Silicon | [0.2.1 DMG](https://github.com/yueyisui/QuotaMate/releases/download/v0.2.1/QuotaMate_0.2.1_aarch64.dmg) | Open the DMG and drag QuotaMate into Applications |
 | Ubuntu | 22.04 / 24.04 LTS x64 | `QuotaMate_0.1.6_amd64.deb` / `.AppImage` | Prefer `sudo apt install ./QuotaMate_0.1.6_amd64.deb`; see [Ubuntu setup](docs/ubuntu-first-run.md) |
 
 Before launching, make sure the Codex CLI—or a Codex desktop app that includes it—is installed and signed in. Windows also requires the WebView2 Runtime (already present on most Windows 10/11 systems); macOS uses the system WebKit.
